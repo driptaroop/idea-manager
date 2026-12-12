@@ -51,6 +51,11 @@
 	background: none;
 }
 
+.scroll {
+	max-width: 100%;
+	overflow-x: auto;
+}
+
 .markdown table {
 	border-collapse: collapse;
 	font-family: var(--font-ui);

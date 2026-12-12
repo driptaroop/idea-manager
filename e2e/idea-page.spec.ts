@@ -13,7 +13,7 @@ const card = (page: Page) => page.getByRole("article");
 
 test("open an Idea from the Dashboard and fill a detail through its prompt", async ({ page, request }) => {
 	const idea = await seed(request, { pitch: "Fast **and** safe" });
-	await page.goto("/");
+	await page.goto(`/?q=${encodeURIComponent(idea.title)}`);
 	await page.getByRole("link", { name: idea.title }).click();
 	await expect(page).toHaveURL(`/ideas/${idea.id}`);
 	await expect(page.getByRole("heading", { level: 1, name: idea.title })).toBeVisible();
@@ -65,7 +65,7 @@ test("change the Status", async ({ page, request }) => {
 
 test("unsaved edits are guarded when leaving", async ({ page, request }) => {
 	const idea = await seed(request);
-	await page.goto("/");
+	await page.goto(`/?q=${encodeURIComponent(idea.title)}`);
 	await page.getByRole("link", { name: idea.title }).click();
 	await page.getByRole("button", { name: "Edit" }).click();
 	const form = page.getByRole("form", { name: "Edit idea" });
@@ -88,7 +88,8 @@ test("unsaved edits are guarded when leaving", async ({ page, request }) => {
 
 	page.once("dialog", (d) => void d.accept());
 	await page.getByRole("link", { name: "All ideas" }).click();
-	await expect(page).toHaveURL("/");
+	// Back to the Dashboard as it was left, search included.
+	await expect(page).toHaveURL(`/?q=${encodeURIComponent(idea.title)}`);
 	await expect(page.getByRole("link", { name: idea.title })).toBeVisible();
 });
 
@@ -115,7 +116,7 @@ test("a conflicting edit keeps your text and explains what happened", async ({ p
 
 test("add an Idea with details from the start", async ({ page }) => {
 	const title = `detailed ${Date.now()}`;
-	await page.goto("/");
+	await page.goto(`/?q=${encodeURIComponent(title)}`);
 	await page.getByRole("button", { name: "Add idea" }).click();
 	const form = page.getByRole("form", { name: "Add idea" });
 	await expect(form.getByLabel("Pitch", { exact: true })).toHaveCount(0);

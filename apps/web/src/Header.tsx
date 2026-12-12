@@ -54,7 +54,7 @@ export function Header({ onAddIdea, onShowShortcuts }: Props) {
 						Add idea
 					</button>
 				)}
-				<DropdownMenu.Root onOpenChange={(open) => open && setHasToken(getToken() !== null)}>
+				<DropdownMenu.Root modal={false} onOpenChange={(open) => open && setHasToken(getToken() !== null)}>
 					<DropdownMenu.Trigger className={`button ${styles.menuButton}`} aria-label="Menu">
 						<Menu aria-hidden size={20} />
 					</DropdownMenu.Trigger>

@@ -2,7 +2,8 @@
  * Design tokens (ADR 0004). Each colour is `light-dark(light, dark)`, so the theme is just `color-scheme`:
  * the system setting by default, or forced by html[data-theme].
  * Colour means Status and nothing else; everything else is ink, paper and one accent.
- * Contrast is checked against --card (where Status stamps sit): every text pair is ≥ 4.5:1 in both themes.
+ * Contrast (e2e/contrast.spec.ts): every text colour is ≥ 4.5:1 on both --card and --drawer (hovered rows mix
+ * the two), and --edge, the outline of text fields and selects, is ≥ 3:1 on both. --rule is only decoration.
  */
 :root {
 	color-scheme: light dark;
@@ -12,14 +13,15 @@
 	--ink: light-dark(#1e2a45, #dce2ec);
 	--muted: light-dark(#5c6678, #8d97a8);
 	--rule: light-dark(#b8c1c8, #33405a);
+	--edge: light-dark(#80868b, #67718a);
 	--accent: light-dark(#2d4fa0, #8faef0);
 	--on-accent: light-dark(#ffffff, #151b27);
 	--danger: light-dark(#a63a3a, #e68a8a);
 
-	--status-raw: light-dark(#6b7280, #a3aab6);
-	--status-exploring: light-dark(#2d6fa0, #7db3e0);
+	--status-raw: light-dark(#626875, #a3aab6);
+	--status-exploring: light-dark(#2c6c9b, #7db3e0);
 	--status-building: light-dark(#8e5c12, #e0a84a);
-	--status-shipped: light-dark(#2f7d4f, #6cc08e);
+	--status-shipped: light-dark(#2c754a, #6cc08e);
 	--status-shelved: light-dark(#5a6478, #9aa4b8);
 	--status-rejected: light-dark(#a63a3a, #e68a8a);
 

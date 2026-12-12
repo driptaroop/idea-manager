@@ -32,6 +32,10 @@
 	cursor: pointer;
 }
 
+.select {
+	border-color: var(--edge);
+}
+
 .select option {
 	background: var(--card);
 	color: var(--ink);
@@ -130,6 +134,7 @@
 }
 
 .clear {
+	min-height: 1.75rem;
 	padding: 0;
 	border: 0;
 	background: none;

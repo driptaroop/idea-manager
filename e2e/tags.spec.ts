@@ -69,7 +69,7 @@ test("a Tag typed but not confirmed is kept when saving straight away", async ({
 
 test("Tags show on Dashboard rows and can be added when creating", async ({ page }) => {
 	const u = unique();
-	await page.goto("/");
+	await page.goto(`/?q=${encodeURIComponent(`with tags ${u}`)}`);
 	await page.getByRole("button", { name: "Add idea" }).click();
 	const form = page.getByRole("form", { name: "Add idea" });
 	await form.getByLabel("Title").fill(`with tags ${u}`);

@@ -21,15 +21,20 @@ Each token is one CSS `light-dark()` value, so the theme is set entirely by `col
 | Card surface | `#F7F8F5` | `#1D2433` |
 | Ink | `#1E2A45` | `#DCE2EC` |
 | Muted / rules | `#5C6678` / `#B8C1C8` | `#8D97A8` / `#33405A` |
+| Edge (text fields, selects) | `#80868B` | `#67718A` |
 | Accent | `#2D4FA0` | `#8FAEF0` |
+| On accent | `#FFFFFF` | `#151B27` |
+| Danger | `#A63A3A` | `#E68A8A` |
 
 | Status | Light | Dark |
 |---|---|---|
-| Raw | `#6B7280` | `#A3AAB6` |
-| Exploring | `#2D6FA0` | `#7DB3E0` |
+| Raw | `#626875` | `#A3AAB6` |
+| Exploring | `#2C6C9B` | `#7DB3E0` |
 | Building | `#8E5C12` | `#E0A84A` |
-| Shipped | `#2F7D4F` | `#6CC08E` |
+| Shipped | `#2C754A` | `#6CC08E` |
 | Shelved | `#5A6478` | `#9AA4B8` |
 | Rejected | `#A63A3A` | `#E68A8A` |
 
-Every text colour is at least 4.5:1 against the card surface, where Status stamps sit, in both themes. Light-theme Building was darkened from the original `#B7791F` (3.4:1) to `#8E5C12` (5.3:1). Ticket 13 re-checks every pair.
+Every text colour is at least 4.5:1 against both the card surface and the drawer, in both themes, because a hovered row mixes the two under its Status stamp. Light-theme Building was darkened from the original `#B7791F` (3.4:1) to `#8E5C12` (5.3:1). Ticket 13 checked every pair (`e2e/contrast.spec.ts` resolves them from the live CSS) and darkened three light-theme Status colours that fell below 4.5:1 on the drawer: Raw `#6B7280` → `#626875`, Exploring `#2D6FA0` → `#2C6C9B`, Shipped `#2F7D4F` → `#2C754A`, each keeping its hue.
+
+Rules are decoration and stay quiet (about 1.5–1.7:1). Text fields and selects need an edge you can see (WCAG 1.4.11, 3:1), so they get their own Edge token: a border on the search box, Sort select and token field, and a writing line under each field of the Idea form, in keeping with a card you fill in. Buttons keep rule-coloured borders, since their text already says what they are.

@@ -47,8 +47,8 @@ test("each row shows Kind, title, Short description, a Status stamp with its wor
 		data: { title, shortDescription: "Has a Status stamp", kind: "product" },
 	});
 	expect(res.status()).toBe(201);
-	await page.goto("/");
-	const row = page.getByRole("listitem").filter({ hasText: title });
+	await page.goto(`/?q=${encodeURIComponent(title)}`);
+	const row = page.getByRole("list", { name: "Ideas" }).getByRole("listitem").filter({ hasText: title });
 	await expect(row).toContainText("Product");
 	await expect(row).toContainText("Has a Status stamp");
 	await expect(row.getByText("Status: Raw")).toBeVisible();

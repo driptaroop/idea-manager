@@ -343,7 +343,7 @@ function FilterMenu({
 	loading?: boolean;
 }) {
 	return (
-		<DropdownMenu.Root onOpenChange={(open) => open && onOpen?.()}>
+		<DropdownMenu.Root modal={false} onOpenChange={(open) => open && onOpen?.()}>
 			<DropdownMenu.Trigger className={styles.filter} data-active={selected.length > 0 || undefined}>
 				{label}
 				{selected.length > 0 && (

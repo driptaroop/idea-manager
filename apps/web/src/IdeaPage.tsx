@@ -169,7 +169,7 @@ export function IdeaPage({ id }: { id: string }) {
 					<div className={styles.headMain}>
 						<div className={styles.status}>
 							<StatusStamp key={idea.status} status={idea.status} land={stampLanded} />
-							<DropdownMenu.Root>
+							<DropdownMenu.Root modal={false}>
 								<DropdownMenu.Trigger className={styles.quiet}>Change status</DropdownMenu.Trigger>
 								<DropdownMenu.Portal>
 									<DropdownMenu.Content className={menu.menu} align="end" sideOffset={6}>

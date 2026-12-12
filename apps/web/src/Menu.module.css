@@ -1,4 +1,6 @@
 /* Drop-down menus (Radix DropdownMenu): the header menu, Status, and the Dashboard's filters. */
+/* They're non-modal (modal={false}): the page behind stays in the accessibility tree rather than being
+   aria-hidden while focusable, and Esc, Tab or a click outside closes them. */
 .menu {
 	min-width: 12rem;
 	max-height: min(24rem, var(--radix-dropdown-menu-content-available-height));
