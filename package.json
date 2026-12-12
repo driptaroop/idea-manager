@@ -1,0 +1,25 @@
+{
+	"name": "idea-manager",
+	"private": true,
+	"type": "module",
+	"engines": {
+		"node": ">=26"
+	},
+	"scripts": {
+		"dev": "pnpm --parallel --filter @idea-manager/server --filter @idea-manager/web dev",
+		"build": "pnpm --filter @idea-manager/web build",
+		"start": "node apps/server/src/main.ts",
+		"lint": "biome check .",
+		"format": "biome check --write .",
+		"typecheck": "pnpm -r typecheck",
+		"test": "pnpm -r test",
+		"e2e": "playwright test"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.6.10",
+		"@playwright/test": "^1.66.0",
+		"@types/node": "^26.6.12",
+		"typescript": "^7.0.2"
+	},
+	"packageManager": "pnpm@12.29.0"
+}
