@@ -4,6 +4,7 @@ import { AlertDialog, DropdownMenu } from "radix-ui";
 import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "./api.ts";
 import { noticeForDashboard } from "./Dashboard.tsx";
+import dialog from "./Dialog.module.css";
 import { IdeaForm } from "./IdeaForm.tsx";
 import styles from "./IdeaPage.module.css";
 import {
@@ -290,18 +291,18 @@ function DeleteButton({ idea, onRefused }: { idea: Idea; onRefused: () => void }
 		>
 			<AlertDialog.Trigger className={`button ${styles.danger}`}>Delete permanently</AlertDialog.Trigger>
 			<AlertDialog.Portal>
-				<AlertDialog.Overlay className={styles.overlay} />
-				<AlertDialog.Content className={styles.dialog}>
-					<AlertDialog.Title className={styles.dialogTitle}>Delete “{idea.title}” permanently?</AlertDialog.Title>
-					<AlertDialog.Description className={styles.dialogText}>
+				<AlertDialog.Overlay className={dialog.overlay} />
+				<AlertDialog.Content className={dialog.content}>
+					<AlertDialog.Title className={dialog.title}>Delete “{idea.title}” permanently?</AlertDialog.Title>
+					<AlertDialog.Description className={dialog.text}>
 						This deletes the idea with its details, tags, competitors and links. It can't be undone.
 					</AlertDialog.Description>
 					{error && (
-						<p role="alert" className={styles.dialogError}>
+						<p role="alert" className={dialog.error}>
 							{error}
 						</p>
 					)}
-					<div className={styles.dialogActions}>
+					<div className={dialog.actions}>
 						<AlertDialog.Cancel className="button">Cancel</AlertDialog.Cancel>
 						<AlertDialog.Action
 							className={`button ${styles.dangerSolid}`}

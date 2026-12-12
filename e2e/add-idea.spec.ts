@@ -5,7 +5,7 @@ test("add an Idea and see it on the Dashboard", async ({ page }) => {
 	await page.goto("/");
 	await expect(page.getByRole("link", { name: "Idea Manager" })).toBeVisible();
 
-	await page.getByRole("button", { name: "Add idea" }).click();
+	await page.getByRole("banner").getByRole("button", { name: "Add idea" }).click();
 	const form = page.getByRole("form", { name: "Add idea" });
 
 	// Client-side validation, from the shared schema

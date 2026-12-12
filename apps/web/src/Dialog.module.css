@@ -1,0 +1,88 @@
+/* Modal dialogs (Radix Dialog and AlertDialog): delete confirmation, API token prompt. */
+.overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	background: color-mix(in srgb, var(--drawer) 70%, transparent);
+}
+
+.content {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	z-index: 11;
+	display: grid;
+	gap: var(--space-3);
+	width: min(28rem, calc(100vw - 2 * var(--space-4)));
+	padding: var(--space-6);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-card);
+	background: var(--card);
+	color: var(--ink);
+	box-shadow: 0 12px 40px light-dark(rgb(30 42 69 / 0.2), rgb(0 0 0 / 0.55));
+	transform: translate(-50%, -50%);
+}
+
+.title {
+	font-family: var(--font-card);
+	font-size: var(--text-xl);
+	font-weight: 650;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+.text {
+	color: var(--muted);
+}
+
+.error {
+	padding-left: var(--space-3);
+	border-left: 3px solid var(--danger);
+	font-size: var(--text-sm);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--space-2);
+	margin-top: var(--space-2);
+}
+
+.field {
+	display: grid;
+	gap: var(--space-1);
+}
+
+.label {
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+
+.input {
+	min-height: 2.5rem;
+	padding: 0 var(--space-3);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-control);
+	background: var(--card);
+	color: var(--ink);
+	font-family: ui-monospace, monospace;
+}
+
+.input:hover {
+	border-color: var(--muted);
+}
+
+.input[aria-invalid="true"] {
+	border-color: var(--danger);
+}
+
+.form {
+	display: grid;
+	gap: var(--space-3);
+}
+
+.fieldError {
+	color: var(--danger);
+	font-size: var(--text-sm);
+}

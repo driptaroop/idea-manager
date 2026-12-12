@@ -34,13 +34,18 @@ const json = (ref: string, description: string) => ({
 
 /** The OpenAPI 3.1 document for /api/v1, generated from the same schemas the server validates with. */
 export function buildOpenApi(version: string) {
-	return {
+	const doc = {
 		openapi: "3.1.0",
 		info: {
 			title: "Idea Manager API",
 			version,
-			description: "Capture, read and organise Ideas. Errors use RFC 9457 Problem Details.",
+			description:
+				"Capture, read and organise Ideas. Errors use RFC 9457 Problem Details. When the server has an API " +
+				"token set, every request except `/health` must send it as `Authorization: Bearer <token>`; " +
+				"without one the API is open.",
 		},
+		// Either scheme satisfies it: the token is needed only when the server has one set.
+		security: [{ bearerAuth: [] }, {}],
 		servers: [{ url: "/api/v1" }],
 		paths: {
 			"/ideas": {
@@ -206,6 +211,8 @@ export function buildOpenApi(version: string) {
 				get: {
 					operationId: "health",
 					summary: "Liveness check",
+					description: "Never needs the API token.",
+					security: [],
 					responses: { "200": { description: "The server is up" } },
 				},
 			},
@@ -228,6 +235,25 @@ export function buildOpenApi(version: string) {
 				SourceList: schema(SourceList),
 				ProblemDetails: schema(ProblemDetails),
 			},
+			securitySchemes: {
+				bearerAuth: {
+					type: "http",
+					scheme: "bearer",
+					description: "The server's API token (`IDEA_MANAGER_API_TOKEN`), when one is set.",
+				},
+			},
 		},
 	};
+	// Every operation that needs the token can answer 401.
+	for (const [path, item] of Object.entries(doc.paths)) {
+		if (path === "/health") continue;
+		for (const operation of Object.values(item)) {
+			if (typeof operation === "object" && "responses" in operation) {
+				(operation.responses as Record<string, unknown>)["401"] = problem(
+					"The server has an API token and the request didn't send it, or sent a wrong one",
+				);
+			}
+		}
+	}
+	return doc;
 }

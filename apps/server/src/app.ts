@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
@@ -11,6 +12,7 @@ import {
 } from "@idea-manager/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 import type { Logger } from "./log.ts";
 import { problem } from "./problem.ts";
 import type { Storage } from "./storage/storage.ts";
@@ -22,9 +24,13 @@ export type AppDeps = {
 	log: Logger;
 	/** Built web app to serve; omitted in API-only tests. */
 	webDir?: string;
+	/** When set, the API (but not /health or the web app) needs `Authorization: Bearer <token>`. */
+	apiToken?: string;
+	/** Origins allowed to call the API cross-site; none means no CORS headers. */
+	corsOrigins?: string[];
 };
 
-export function createApp({ storage, log, webDir }: AppDeps) {
+export function createApp({ storage, log, webDir, apiToken, corsOrigins = [] }: AppDeps) {
 	const app = new Hono();
 
 	app.use(async (c, next) => {
@@ -39,6 +45,28 @@ export function createApp({ storage, log, webDir }: AppDeps) {
 	});
 
 	const api = new Hono();
+
+	// Before auth, so a browser's preflight (which carries no token) gets its answer.
+	if (corsOrigins.length > 0) {
+		api.use(cors({ origin: corsOrigins, allowHeaders: ["Authorization", "Content-Type"], maxAge: 600 }));
+	}
+
+	if (apiToken) {
+		const expected = digest(apiToken);
+		api.use(async (c, next) => {
+			if (c.req.path === "/api/v1/health") return next();
+			const header = c.req.header("authorization") ?? "";
+			const match = /^Bearer (.+)$/i.exec(header);
+			if (match?.[1] && timingSafeEqual(digest(match[1]), expected)) return next();
+			const res = problem(401, match ? "API token not accepted" : "API token required", {
+				detail: match
+					? "The bearer token doesn't match this server's API token."
+					: "This server has an API token. Send it as `Authorization: Bearer <token>`.",
+			});
+			res.headers.set("WWW-Authenticate", `Bearer realm="idea-manager"${match ? ', error="invalid_token"' : ""}`);
+			return res;
+		});
+	}
 
 	api.get("/health", (c) => c.json({ status: "ok" }));
 
@@ -158,3 +186,6 @@ async function readJson(c: Context): Promise<unknown> {
 		return problem(400, "Body is not valid JSON");
 	}
 }
+
+/** Fixed-length digests, so comparing tokens takes the same time whatever their length or content. */
+const digest = (token: string) => createHash("sha256").update(token).digest();

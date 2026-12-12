@@ -10,6 +10,7 @@ import {
 	type TagList,
 	writeIdeaQuery,
 } from "@idea-manager/shared";
+import { askForToken, getToken } from "./token.ts";
 
 /** A failed API call, carrying the server's Problem Details. */
 export class ApiError extends Error {
@@ -25,13 +26,28 @@ export class ApiError extends Error {
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	let res: Response;
+	const token = getToken();
 	try {
 		res = await fetch(`/api/v1${path}`, {
 			...init,
-			headers: { "content-type": "application/json", ...init?.headers },
+			headers: {
+				"content-type": "application/json",
+				...(token ? { authorization: `Bearer ${token}` } : {}),
+				...init?.headers,
+			},
 		});
 	} catch {
 		throw new ApiError({ type: "about:blank", title: "Can't reach the server", status: 0 });
+	}
+	// The server has an API token: ask for it, then try again with it.
+	if (res.status === 401) {
+		if (await askForToken(token !== null)) return request<T>(path, init);
+		throw new ApiError({
+			type: "about:blank",
+			title: "This server needs an API token",
+			status: 401,
+			detail: "This server needs an API token. Reload the page to enter it.",
+		});
 	}
 	if (!res.ok) {
 		const problem = (await res.json().catch(() => null)) as ProblemDetails | null;

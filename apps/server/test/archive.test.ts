@@ -161,7 +161,7 @@ describe("OpenAPI", () => {
 		const spec: any = await (await server.get("/api/v1/openapi.json")).json();
 		expect(spec.paths["/ideas/{id}/archive"].post.operationId).toBe("archiveIdea");
 		expect(spec.paths["/ideas/{id}/restore"].post.operationId).toBe("restoreIdea");
-		expect(Object.keys(spec.paths["/ideas/{id}"].delete.responses)).toEqual(["204", "404", "409"]);
+		expect(Object.keys(spec.paths["/ideas/{id}"].delete.responses)).toEqual(["204", "401", "404", "409"]);
 		const param = spec.paths["/ideas"].get.parameters.find((p: { name: string }) => p.name === "archived");
 		expect(param.schema).toMatchObject({ enum: ["false", "true", "all"], default: "false" });
 	});

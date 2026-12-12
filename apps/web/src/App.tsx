@@ -4,6 +4,7 @@ import { Dashboard } from "./Dashboard.tsx";
 import { Header } from "./Header.tsx";
 import { IdeaPage } from "./IdeaPage.tsx";
 import { linkClick, useRoute } from "./router.ts";
+import { TokenPrompt } from "./TokenPrompt.tsx";
 
 export function App() {
 	const route = useRoute();
@@ -24,6 +25,7 @@ export function App() {
 					</p>
 				)}
 			</main>
+			<TokenPrompt />
 		</>
 	);
 }

@@ -6,6 +6,7 @@ import menu from "./Menu.module.css";
 import { linkClick } from "./router.ts";
 import { SearchBox } from "./SearchBox.tsx";
 import { getTheme, setTheme, THEMES, type Theme } from "./theme.ts";
+import { forgetToken, getToken } from "./token.ts";
 
 const THEME_LABELS: Record<Theme, string> = { system: "Match system", light: "Light", dark: "Dark" };
 
@@ -13,6 +14,7 @@ type Props = { onAddIdea?: () => void };
 
 export function Header({ onAddIdea }: Props) {
 	const [theme, setThemeState] = useState<Theme>(getTheme);
+	const [hasToken, setHasToken] = useState(false);
 
 	return (
 		<header className={styles.header}>
@@ -26,7 +28,7 @@ export function Header({ onAddIdea }: Props) {
 						Add idea
 					</button>
 				)}
-				<DropdownMenu.Root>
+				<DropdownMenu.Root onOpenChange={(open) => open && setHasToken(getToken() !== null)}>
 					<DropdownMenu.Trigger className={`button ${styles.menuButton}`} aria-label="Menu">
 						<Menu aria-hidden size={20} />
 					</DropdownMenu.Trigger>
@@ -51,6 +53,22 @@ export function Header({ onAddIdea }: Props) {
 									</DropdownMenu.RadioItem>
 								))}
 							</DropdownMenu.RadioGroup>
+							{hasToken && (
+								<>
+									<DropdownMenu.Separator className={menu.separator} />
+									<DropdownMenu.Item
+										className={menu.item}
+										onSelect={() => {
+											forgetToken();
+											// Start over without it, so the server asks again.
+											window.location.reload();
+										}}
+									>
+										<span className={menu.indicator} />
+										Forget API token
+									</DropdownMenu.Item>
+								</>
+							)}
 						</DropdownMenu.Content>
 					</DropdownMenu.Portal>
 				</DropdownMenu.Root>
