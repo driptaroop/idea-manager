@@ -1,0 +1,97 @@
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	font-family: var(--font-ui);
+	font-size: 100%;
+	line-height: 1.5;
+	color: var(--ink);
+	background: var(--drawer);
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	min-height: 100dvh;
+}
+
+h1,
+h2,
+h3,
+p {
+	margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+	font: inherit;
+	color: inherit;
+}
+
+a {
+	color: var(--accent);
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+/* Buttons: one primary action per view, the rest quiet. */
+.button {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-2);
+	min-height: 2.5rem;
+	padding: 0 var(--space-4);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-control);
+	background: var(--card);
+	color: var(--ink);
+	cursor: pointer;
+}
+
+.button:hover {
+	border-color: var(--muted);
+}
+
+.button[data-variant="primary"] {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: var(--on-accent);
+	font-weight: 600;
+}
+
+.button[data-variant="primary"]:hover {
+	filter: brightness(1.08);
+}
+
+.button:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		/* biome-ignore lint/complexity/noImportantStyles: reduced motion must override every component's motion */
+		animation-duration: 0.01ms !important;
+		/* biome-ignore lint/complexity/noImportantStyles: reduced motion must override every component's motion */
+		transition-duration: 0.01ms !important;
+	}
+}

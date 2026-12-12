@@ -1,7 +1,10 @@
 import type { Idea } from "@idea-manager/shared";
 import { useCallback, useEffect, useState } from "react";
 import { AddIdeaForm } from "./AddIdeaForm.tsx";
+import styles from "./App.module.css";
 import { api } from "./api.ts";
+import { Header } from "./Header.tsx";
+import { IdeaIndex } from "./IdeaIndex.tsx";
 
 export function App() {
 	const [ideas, setIdeas] = useState<Idea[] | null>(null);
@@ -23,15 +26,8 @@ export function App() {
 
 	return (
 		<>
-			<header>
-				<h1>Idea Manager</h1>
-				{!adding && (
-					<button type="button" onClick={() => setAdding(true)}>
-						Add idea
-					</button>
-				)}
-			</header>
-			<main>
+			<Header onAddIdea={adding ? undefined : () => setAdding(true)} />
+			<main className={styles.main}>
 				{adding && (
 					<AddIdeaForm
 						onAdded={() => {
@@ -41,18 +37,13 @@ export function App() {
 						onCancel={() => setAdding(false)}
 					/>
 				)}
-				{loadError && <p role="alert">{loadError}</p>}
-				{ideas?.length === 0 && <p>No ideas yet. Add your first one.</p>}
-				{ideas && ideas.length > 0 && (
-					<ul aria-label="Ideas">
-						{ideas.map((idea) => (
-							<li key={idea.id}>
-								<strong>{idea.title}</strong>
-								<p>{idea.shortDescription}</p>
-							</li>
-						))}
-					</ul>
+				{loadError && (
+					<p role="alert" className={styles.notice}>
+						{loadError}
+					</p>
 				)}
+				{ideas?.length === 0 && !adding && <p className={styles.notice}>No ideas yet. Add your first one.</p>}
+				{ideas && ideas.length > 0 && <IdeaIndex ideas={ideas} />}
 			</main>
 		</>
 	);

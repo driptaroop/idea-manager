@@ -1,0 +1,96 @@
+/*
+ * A catalogue card index. The Kind column is the card's margin, divided by a vertical rule;
+ * rows are separated by the card's horizontal rules.
+ */
+.index {
+	--margin: 6.5rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-card);
+	background:
+		linear-gradient(var(--rule), var(--rule)) var(--margin) 0 / 1px 100% no-repeat,
+		var(--card);
+}
+
+.row {
+	display: grid;
+	grid-template-columns: var(--margin) minmax(0, 1fr) auto;
+	align-items: baseline;
+}
+
+.row + .row {
+	border-top: 1px solid var(--rule);
+}
+
+.kind {
+	padding: var(--space-4) var(--space-3);
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+
+.body {
+	min-width: 0;
+	padding: var(--space-3) var(--space-4);
+}
+
+.title {
+	font-family: var(--font-card);
+	font-size: var(--text-lg);
+	font-weight: 600;
+	line-height: 1.3;
+	overflow-wrap: anywhere;
+}
+
+.description {
+	margin-top: var(--space-1);
+	color: var(--muted);
+	max-width: 70ch;
+	overflow-wrap: anywhere;
+}
+
+.meta {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-end;
+	gap: var(--space-2);
+	padding: var(--space-4);
+}
+
+.updated {
+	color: var(--muted);
+	font-size: var(--text-sm);
+	white-space: nowrap;
+}
+
+/* Narrow screens: Kind moves above the title and the margin rule goes away. */
+@media (max-width: 40rem) {
+	.index {
+		background: var(--card);
+	}
+
+	.row {
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-areas:
+			"kind meta"
+			"body body";
+	}
+
+	.kind {
+		grid-area: kind;
+		padding: var(--space-3) var(--space-4) 0;
+	}
+
+	.body {
+		grid-area: body;
+		padding-top: var(--space-1);
+	}
+
+	.meta {
+		grid-area: meta;
+		flex-direction: row;
+		align-items: center;
+		padding: var(--space-3) var(--space-4) 0;
+	}
+}

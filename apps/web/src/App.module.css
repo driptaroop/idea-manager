@@ -1,0 +1,10 @@
+.main {
+	max-width: var(--measure);
+	margin: 0 auto;
+	padding: 0 var(--space-4) var(--space-8);
+}
+
+.notice {
+	padding: var(--space-6) 0;
+	color: var(--muted);
+}

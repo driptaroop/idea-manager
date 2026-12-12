@@ -1,0 +1,32 @@
+.stamp {
+	--stamp: var(--status-raw);
+	display: inline-block;
+	padding: 0.05em 0.55em 0.1em;
+	border: 1.5px solid var(--stamp);
+	border-radius: 3px;
+	color: var(--stamp);
+	font-size: var(--text-sm);
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	line-height: 1.5;
+	white-space: nowrap;
+	transform: rotate(-2deg);
+	/* A faint double ring, like an inked rubber stamp. */
+	box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--stamp) 22%, transparent);
+}
+
+.stamp[data-status="exploring"] {
+	--stamp: var(--status-exploring);
+}
+.stamp[data-status="building"] {
+	--stamp: var(--status-building);
+}
+.stamp[data-status="shipped"] {
+	--stamp: var(--status-shipped);
+}
+.stamp[data-status="shelved"] {
+	--stamp: var(--status-shelved);
+}
+.stamp[data-status="rejected"] {
+	--stamp: var(--status-rejected);
+}

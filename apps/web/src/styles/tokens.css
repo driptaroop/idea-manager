@@ -1,0 +1,54 @@
+/*
+ * Design tokens (ADR 0004). Each colour is `light-dark(light, dark)`, so the theme is just `color-scheme`:
+ * the system setting by default, or forced by html[data-theme].
+ * Colour means Status and nothing else; everything else is ink, paper and one accent.
+ * Contrast is checked against --card (where Status stamps sit): every text pair is ≥ 4.5:1 in both themes.
+ */
+:root {
+	color-scheme: light dark;
+
+	--drawer: light-dark(#e6eae8, #151b27);
+	--card: light-dark(#f7f8f5, #1d2433);
+	--ink: light-dark(#1e2a45, #dce2ec);
+	--muted: light-dark(#5c6678, #8d97a8);
+	--rule: light-dark(#b8c1c8, #33405a);
+	--accent: light-dark(#2d4fa0, #8faef0);
+	--on-accent: light-dark(#ffffff, #151b27);
+	--danger: light-dark(#a63a3a, #e68a8a);
+
+	--status-raw: light-dark(#6b7280, #a3aab6);
+	--status-exploring: light-dark(#2d6fa0, #7db3e0);
+	--status-building: light-dark(#8e5c12, #e0a84a);
+	--status-shipped: light-dark(#2f7d4f, #6cc08e);
+	--status-shelved: light-dark(#5a6478, #9aa4b8);
+	--status-rejected: light-dark(#a63a3a, #e68a8a);
+
+	--font-ui: "Atkinson Hyperlegible Next Variable", system-ui, sans-serif;
+	--font-card: "Literata Variable", Georgia, serif;
+
+	/* Minor-third scale on a 16px base */
+	--text-sm: 0.833rem;
+	--text-md: 1rem;
+	--text-lg: 1.2rem;
+	--text-xl: 1.44rem;
+	--text-2xl: 1.728rem;
+
+	--space-1: 0.25rem;
+	--space-2: 0.5rem;
+	--space-3: 0.75rem;
+	--space-4: 1rem;
+	--space-6: 1.5rem;
+	--space-8: 2rem;
+
+	--radius-control: 4px;
+	--radius-card: 6px;
+	--measure: 60rem;
+}
+
+:root[data-theme="light"] {
+	color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+	color-scheme: dark;
+}

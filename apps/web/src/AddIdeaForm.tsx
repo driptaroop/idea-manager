@@ -1,8 +1,8 @@
-import { type FieldError, IdeaCreate, KINDS, type Kind, LIMITS, toFieldErrors } from "@idea-manager/shared";
+import { type FieldError, IdeaCreate, KINDS, LIMITS, toFieldErrors } from "@idea-manager/shared";
 import { type FormEvent, useEffect, useRef, useState } from "react";
+import styles from "./AddIdeaForm.module.css";
 import { ApiError, api } from "./api.ts";
-
-const KIND_LABELS: Record<Kind, string> = { startup: "Startup", product: "Product", tool: "Tool", other: "Other" };
+import { KIND_LABELS } from "./labels.ts";
 
 type Props = { onAdded: () => void; onCancel: () => void };
 
@@ -33,7 +33,8 @@ export function AddIdeaForm({ onAdded, onCancel }: Props) {
 		const input = {
 			title: String(data.get("title") ?? ""),
 			shortDescription: String(data.get("shortDescription") ?? ""),
-			kind: String(data.get("kind") ?? ""),
+			// An unchosen Kind is missing, not invalid.
+			kind: data.get("kind") || undefined,
 		};
 		// Same schema as the server, so most mistakes are caught before the round trip.
 		const parsed = IdeaCreate.safeParse(input);
@@ -56,16 +57,16 @@ export function AddIdeaForm({ onAdded, onCancel }: Props) {
 	}
 
 	return (
-		<form ref={formRef} onSubmit={submit} noValidate aria-label="Add idea">
+		<form ref={formRef} onSubmit={submit} noValidate aria-label="Add idea" className={styles.card}>
 			<Field label="Title" name="title" error={errorFor("title")}>
-				{(props) => <input {...props} maxLength={LIMITS.title} />}
+				{(props) => <input {...props} className={`${styles.control} ${styles.title}`} maxLength={LIMITS.title} />}
 			</Field>
 			<Field label="Short description" name="shortDescription" error={errorFor("shortDescription")}>
-				{(props) => <textarea {...props} maxLength={LIMITS.shortDescription} rows={2} />}
+				{(props) => <textarea {...props} className={styles.control} maxLength={LIMITS.shortDescription} rows={2} />}
 			</Field>
 			<Field label="Kind" name="kind" error={errorFor("kind")}>
 				{(props) => (
-					<select {...props} defaultValue="">
+					<select {...props} className={`${styles.control} ${styles.select}`} defaultValue="">
 						<option value="" disabled>
 							Choose a kind
 						</option>
@@ -77,13 +78,19 @@ export function AddIdeaForm({ onAdded, onCancel }: Props) {
 					</select>
 				)}
 			</Field>
-			{formError && <p role="alert">{formError}</p>}
-			<button type="submit" disabled={saving}>
-				Add idea
-			</button>
-			<button type="button" onClick={onCancel}>
-				Cancel
-			</button>
+			{formError && (
+				<p role="alert" className={styles.error}>
+					{formError}
+				</p>
+			)}
+			<div className={styles.buttons}>
+				<button type="submit" className="button" data-variant="primary" disabled={saving}>
+					Add idea
+				</button>
+				<button type="button" className="button" onClick={onCancel}>
+					Cancel
+				</button>
+			</div>
 		</form>
 	);
 }
@@ -104,10 +111,16 @@ function Field({
 	const id = `field-${name}`;
 	const errorId = `${id}-error`;
 	return (
-		<div>
-			<label htmlFor={id}>{label}</label>
+		<div className={styles.field}>
+			<label htmlFor={id} className={styles.label}>
+				{label}
+			</label>
 			{children({ id, name, "aria-invalid": Boolean(error), "aria-describedby": error ? errorId : undefined })}
-			{error && <p id={errorId}>{error}</p>}
+			{error && (
+				<p id={errorId} className={styles.error}>
+					{error}
+				</p>
+			)}
 		</div>
 	);
 }

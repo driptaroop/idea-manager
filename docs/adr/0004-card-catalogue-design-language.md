@@ -7,11 +7,13 @@ The UI is designed like a library card catalogue. The Dashboard is a dense, rule
 - **Colour means Status, nothing else.** Everything except the Status stamps is in ink and paper tones, with one blue accent for links, focus and the primary action. Kind is plain text and Tags are ink outlines. Adding colour to Kind or Tags would make Status harder to read at a glance.
 - **The Status stamp is the one memorable element.** It's an outlined, slightly rotated mark in the Status colour that always includes the word, so Status never relies on colour alone. Everything around it stays plain.
 - **Motion only answers your actions:** dragging, and the stamp landing when Status changes. No load or hover animations, and all of it is off when the system's reduced-motion setting is on.
-- **Type:** Atkinson Hyperlegible Next for UI and body text, and Literata for Idea titles and the rendered long-form fields. Both use SIL OFL 1.1. They ship bundled as the official, unmodified files with their OFL.txt, never loaded from a CDN, so offline, Docker and desktop all render the same.
+- **Type:** Atkinson Hyperlegible Next for UI and body text, and Literata (with optical sizing) for Idea titles and the rendered long-form fields. Both are SIL OFL 1.1. They ship bundled through Fontsource, never loaded from a CDN, so offline, Docker and desktop all render the same. Fontsource provides Google Fonts' web subsets (split by Unicode range), not the original font files. Each font's OFL licence is served alongside the app at `/licenses/`.
 - **Styling:** design tokens are CSS custom properties, with a light and a dark set (the system setting by default, plus a manual toggle), used by plain CSS Modules. Interactive widgets are unstyled accessible primitives (Radix / React Aria style), not a ready-made component kit, so the look stays our own and keyboard and screen-reader support isn't hand-built.
 - **Target:** WCAG 2.2 AA in both themes. Every drag action has a keyboard equivalent.
 
 ## Palette
+
+Each token is one CSS `light-dark()` value, so the theme is set entirely by `color-scheme`. That's the system setting by default, or forced by the toggle.
 
 | Role | Light | Dark |
 |---|---|---|
@@ -21,4 +23,13 @@ The UI is designed like a library card catalogue. The Dashboard is a dense, rule
 | Muted / rules | `#5C6678` / `#B8C1C8` | `#8D97A8` / `#33405A` |
 | Accent | `#2D4FA0` | `#8FAEF0` |
 
-Status: Raw `#6B7280`, Exploring `#2D6FA0`, Building `#B7791F`, Shipped `#2F7D4F`, Shelved `#5A6478`, Rejected `#A63A3A`. These are starting values. Dark-theme Status colours and every pair get checked against AA contrast at implementation time.
+| Status | Light | Dark |
+|---|---|---|
+| Raw | `#6B7280` | `#A3AAB6` |
+| Exploring | `#2D6FA0` | `#7DB3E0` |
+| Building | `#8E5C12` | `#E0A84A` |
+| Shipped | `#2F7D4F` | `#6CC08E` |
+| Shelved | `#5A6478` | `#9AA4B8` |
+| Rejected | `#A63A3A` | `#E68A8A` |
+
+Every text colour is at least 4.5:1 against the card surface, where Status stamps sit, in both themes. Light-theme Building was darkened from the original `#B7791F` (3.4:1) to `#8E5C12` (5.3:1). Ticket 13 re-checks every pair.
