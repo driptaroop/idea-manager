@@ -111,6 +111,11 @@ export const IdeaUpdate = z.strictObject({
 	...lists,
 });
 
+const IdeaId = z.uuid("Must be an Idea id");
+
+/** Body of POST /ideas/:id/move: the Idea to place this one directly before or after. */
+export const IdeaMove = z.union([z.strictObject({ before: IdeaId }), z.strictObject({ after: IdeaId })]);
+
 export const Competitor = z.object({ name: z.string(), url: z.string().nullable(), notes: z.string().nullable() });
 export const Link = z.object({ label: z.string(), url: z.string() });
 
@@ -162,6 +167,7 @@ export type Idea = z.infer<typeof Idea>;
 export type Competitor = z.infer<typeof Competitor>;
 export type Link = z.infer<typeof Link>;
 export type IdeaList = z.infer<typeof IdeaList>;
+export type IdeaMove = z.infer<typeof IdeaMove>;
 export type ProblemDetails = z.infer<typeof ProblemDetails>;
 export type FieldError = NonNullable<ProblemDetails["errors"]>[number];
 
@@ -195,4 +201,28 @@ export function parseIdeaUpdate(
 	const parsed = IdeaUpdate.safeParse(rest);
 	const errors = [...readOnly, ...(parsed.success ? [] : toFieldErrors(parsed.error))];
 	return parsed.success && errors.length === 0 ? { success: true, data: parsed.data } : { success: false, errors };
+}
+
+/** Validates a move body, with one clear message per problem (a union's own errors don't say which field). */
+export function parseIdeaMove(
+	body: unknown,
+): { success: true; data: IdeaMove } | { success: false; errors: FieldError[] } {
+	if (!body || typeof body !== "object" || Array.isArray(body)) {
+		return { success: false, errors: [{ field: "(body)", message: "Must be an object with `before` or `after`" }] };
+	}
+	const fields = Object.keys(body);
+	const errors: FieldError[] = fields
+		.filter((f) => f !== "before" && f !== "after")
+		.map((field) => ({ field, message: "Unknown field" }));
+	const given = fields.filter((f) => f === "before" || f === "after");
+	if (given.length !== 1) {
+		errors.push({ field: "(body)", message: "Give exactly one of `before` or `after`" });
+	} else if (!IdeaId.safeParse((body as Record<string, unknown>)[given[0] as string]).success) {
+		errors.push({ field: given[0] as string, message: "Must be an Idea id" });
+	}
+	if (errors.length > 0) return { success: false, errors };
+	const parsed = IdeaMove.safeParse(body);
+	return parsed.success
+		? { success: true, data: parsed.data }
+		: { success: false, errors: toFieldErrors(parsed.error) };
 }

@@ -3,6 +3,7 @@ import {
 	type Idea,
 	type IdeaCreateInput,
 	type IdeaList,
+	type IdeaMove,
 	type IdeaQuery,
 	type IdeaUpdateInput,
 	type ProblemDetails,
@@ -53,4 +54,6 @@ export const api = {
 	getIdea: (id: string) => request<Idea>(`/ideas/${encodeURIComponent(id)}`),
 	updateIdea: (id: string, changes: IdeaUpdateInput) =>
 		request<Idea>(`/ideas/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(changes) }),
+	moveIdea: (id: string, move: IdeaMove) =>
+		request<Idea>(`/ideas/${encodeURIComponent(id)}/move`, { method: "POST", body: JSON.stringify(move) }),
 };

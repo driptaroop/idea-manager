@@ -51,9 +51,40 @@
 }
 
 .kind {
+	display: flex;
+	align-items: center;
+	gap: var(--space-1);
 	padding: var(--space-4) var(--space-3);
 	color: var(--muted);
 	font-size: var(--text-sm);
+}
+
+/* The grip sits on the card's margin, above the row-wide link so it can be grabbed. */
+.handle {
+	position: relative;
+	z-index: 1;
+	display: inline-grid;
+	place-items: center;
+	width: 1.5rem;
+	height: 1.75rem;
+	margin-left: calc(-1 * var(--space-2));
+	padding: 0;
+	border: 0;
+	border-radius: var(--radius-control);
+	background: none;
+	color: var(--muted);
+	cursor: grab;
+	touch-action: none;
+}
+
+.handle:hover {
+	background: var(--drawer);
+	color: var(--ink);
+}
+
+.handle:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
 }
 
 .body {
@@ -90,6 +121,28 @@
 	white-space: nowrap;
 }
 
+/*
+ * The card being moved lifts off the index; the others slide to make room (dnd-kit, off under reduced motion).
+ * dnd-kit leaves an invisible copy in the old spot, which mustn't lift too.
+ */
+.row[data-dragging]:not([data-dnd-placeholder]) {
+	z-index: 2;
+	border-radius: var(--radius-card);
+	background: var(--card);
+	box-shadow:
+		0 1px 2px color-mix(in srgb, var(--ink) 20%, transparent),
+		0 8px 24px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+/* Lifted out of the list, the card draws its own margin rule. */
+.row[data-dragging]:not([data-dnd-placeholder]) .body {
+	box-shadow: inset 1px 0 var(--rule);
+}
+
+.row[data-dragging] .handle {
+	cursor: grabbing;
+}
+
 /* Narrow screens: Kind moves above the title and the margin rule goes away. */
 @media (max-width: 40rem) {
 	.index {
@@ -101,6 +154,12 @@
 		grid-template-areas:
 			"kind meta"
 			"body body";
+	}
+
+	/* A thumb-sized grip. */
+	.handle {
+		width: 2rem;
+		height: 2rem;
 	}
 
 	.kind {
@@ -118,5 +177,9 @@
 		flex-direction: row;
 		align-items: center;
 		padding: var(--space-3) var(--space-4) 0;
+	}
+
+	.row[data-dragging]:not([data-dnd-placeholder]) .body {
+		box-shadow: none;
 	}
 }

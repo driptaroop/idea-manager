@@ -52,6 +52,7 @@ export function Dashboard({ adding, setAdding }: { adding: boolean; setAdding: (
 	const [page, setPage] = useState<{ items: Idea[]; total: number } | null>(null);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const latest = useRef(0);
+	const [moveError, setMoveError] = useState<string | null>(null);
 	const filtered = isFiltered(query);
 
 	const load = useCallback(
@@ -90,6 +91,35 @@ export function Dashboard({ adding, setAdding }: { adding: boolean; setAdding: (
 			document.removeEventListener("visibilitychange", refresh);
 		};
 	}, [load]);
+
+	/**
+	 * Moves the Idea at `from` to `to` in the list on screen, then tells the server where it went relative to
+	 * its new neighbour there. That keeps a move in a filtered view next to the Ideas you can see, without
+	 * shifting any you can't. Shows at once; rolls back if the server refuses.
+	 */
+	async function move(from: number, to: number) {
+		if (!page) return;
+		const before = page.items;
+		const moved = before[from];
+		const neighbour = before[to];
+		if (!moved || !neighbour || from === to) return;
+		const items = [...before];
+		items.splice(to, 0, ...items.splice(from, 1));
+		setPage({ ...page, items });
+		setMoveError(null);
+		// Moving down the screen means after the neighbour, unless the screen shows Priority bottom first.
+		const after = to > from !== (query.order === "desc");
+		try {
+			const updated = await api.moveIdea(moved.id, after ? { after: neighbour.id } : { before: neighbour.id });
+			setPage((p) => p && { ...p, items: p.items.map((i) => (i.id === updated.id ? updated : i)) });
+		} catch (err) {
+			setPage((p) => p && { ...p, items: before });
+			setMoveError(
+				`Couldn't move “${moved.title}”: ${err instanceof Error ? err.message : "the server refused"}. It's back where it was.`,
+			);
+			void load();
+		}
+	}
 
 	const clearFilters = () => setQuery({ kind: [], status: [], tag: [], source: [], q: "" });
 
@@ -131,7 +161,17 @@ export function Dashboard({ adding, setAdding }: { adding: boolean; setAdding: (
 				</div>
 			)}
 
-			{page && page.items.length > 0 && <IdeaIndex ideas={page.items} />}
+			{moveError && (
+				<p role="alert" className={styles.error}>
+					{moveError}
+				</p>
+			)}
+			{page && page.items.length > 0 && (
+				<IdeaIndex
+					ideas={page.items}
+					onMove={query.sort === "priority" ? (from, to) => void move(from, to) : undefined}
+				/>
+			)}
 			{page && page.items.length < page.total && (
 				<div className={styles.more}>
 					<button type="button" className="button" onClick={() => void load(page.items.length)}>

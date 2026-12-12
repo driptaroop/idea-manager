@@ -1,7 +1,14 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { buildOpenApi, IdeaCreate, parseIdeaUpdate, readIdeaQuery, toFieldErrors } from "@idea-manager/shared";
+import {
+	buildOpenApi,
+	IdeaCreate,
+	parseIdeaMove,
+	parseIdeaUpdate,
+	readIdeaQuery,
+	toFieldErrors,
+} from "@idea-manager/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Logger } from "./log.ts";
@@ -77,6 +84,27 @@ export function createApp({ storage, log, webDir }: AppDeps) {
 				return problem(409, "Idea changed since you read it", {
 					detail: `You sent version ${parsed.data.version}, but the Idea is now at version ${result.currentVersion}. Fetch it again and reapply your changes.`,
 					currentVersion: result.currentVersion,
+				});
+		}
+	});
+
+	api.post("/ideas/:id/move", async (c) => {
+		const body = await readJson(c);
+		if (body instanceof Response) return body;
+		const parsed = parseIdeaMove(body);
+		if (!parsed.success) return problem(422, "Validation failed", { errors: parsed.errors });
+		const field = "before" in parsed.data ? "before" : "after";
+		const result = await storage.moveIdea(c.req.param("id"), parsed.data);
+		switch (result.outcome) {
+			case "moved":
+				return c.json(result.idea);
+			case "not_found":
+				return problem(404, "Idea not found");
+			case "target_not_found":
+				return problem(422, "Validation failed", { errors: [{ field, message: "No Idea has this id" }] });
+			case "self":
+				return problem(422, "Validation failed", {
+					errors: [{ field, message: "Can't move an Idea relative to itself" }],
 				});
 		}
 	});

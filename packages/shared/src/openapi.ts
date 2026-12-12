@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Idea, IdeaCreate, IdeaList, IdeaUpdate, KINDS, ProblemDetails, STATUSES } from "./idea.ts";
+import { Idea, IdeaCreate, IdeaList, IdeaMove, IdeaUpdate, KINDS, ProblemDetails, STATUSES } from "./idea.ts";
 import { PAGE, SORTS } from "./query.ts";
 import { SourceList, TagList } from "./tags.ts";
 
@@ -125,6 +125,28 @@ export function buildOpenApi(version: string) {
 					},
 				},
 			},
+			"/ideas/{id}/move": {
+				parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+				post: {
+					operationId: "moveIdea",
+					summary: "Reorder an Idea in the Priority order",
+					description:
+						"Places this Idea directly before or after another Idea in the overall Priority order, which " +
+						"includes Ideas hidden by filters and Archived Ideas. No other Idea moves. To move an Idea within " +
+						"a filtered list, name its new visible neighbour. Bumps `version` and `updatedAt`, but needs no " +
+						"`version`, since it only changes order.",
+					requestBody: {
+						required: true,
+						content: { "application/json": { schema: { $ref: "#/components/schemas/IdeaMove" } } },
+					},
+					responses: {
+						"200": json("Idea", "The moved Idea, with its new version"),
+						"400": problem("The body isn't valid JSON"),
+						"404": problem("No Idea has this id"),
+						"422": problem("The body failed validation, names this Idea itself, or names an Idea that doesn't exist"),
+					},
+				},
+			},
 			"/tags": {
 				get: {
 					operationId: "listTags",
@@ -161,6 +183,7 @@ export function buildOpenApi(version: string) {
 				Idea: schema(Idea),
 				IdeaCreate: schema(IdeaCreate, "input"),
 				IdeaUpdate: schema(IdeaUpdate, "input"),
+				IdeaMove: schema(IdeaMove, "input"),
 				IdeaList: schema(IdeaList),
 				TagList: schema(TagList),
 				SourceList: schema(SourceList),

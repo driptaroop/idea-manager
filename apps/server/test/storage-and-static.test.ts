@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { DEFAULT_QUERY } from "@idea-manager/shared";
 import { describe, expect, it } from "vitest";
-import { DB_FILE, MIGRATIONS, openSqliteStorage } from "../src/storage/sqlite.ts";
+import { applyMigration, DB_FILE, MIGRATIONS, openSqliteStorage } from "../src/storage/sqlite.ts";
 import { silentLog, startTestServer, tempDir } from "./helpers.ts";
 
 const idea = { title: "t", shortDescription: "d", kind: "tool" } as const;
@@ -11,7 +11,7 @@ const idea = { title: "t", shortDescription: "d", kind: "tool" } as const;
 /** A database as an older release left it: the first `version` migrations applied, plus one Idea. */
 function oldDatabase(dir: string, version: number) {
 	const db = new DatabaseSync(join(dir, DB_FILE));
-	for (const m of MIGRATIONS.slice(0, version)) db.exec(m);
+	for (const m of MIGRATIONS.slice(0, version)) applyMigration(db, m);
 	db.exec(`PRAGMA user_version = ${version}`);
 	db.prepare(
 		`INSERT INTO ideas (id, title, short_description, kind, status, source, archived, version, created_at, updated_at)
@@ -47,6 +47,32 @@ describe("migrations", () => {
 		const db = new DatabaseSync(join(dir.path, DB_FILE), { readOnly: true });
 		expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: MIGRATIONS.length });
 		db.close();
+		dir.remove();
+	});
+
+	it("gives Ideas from before Priority order existed their creation order, then adds new ones below", async () => {
+		const dir = tempDir();
+		const db = new DatabaseSync(join(dir.path, DB_FILE));
+		for (const m of MIGRATIONS.slice(0, 4)) applyMigration(db, m);
+		db.exec("PRAGMA user_version = 4");
+		// Inserted out of creation order, as nothing promised the rows were stored in order.
+		for (const [n, created] of [
+			[2, "2026-02-01T00:00:00.000Z"],
+			[3, "2026-03-01T00:00:00.000Z"],
+			[1, "2026-01-01T00:00:00.000Z"],
+		] as const) {
+			db.prepare(
+				`INSERT INTO ideas (id, title, short_description, kind, status, source, archived, version, created_at, updated_at)
+				 VALUES (?, ?, 'd', 'tool', 'raw', 'manual', 0, 1, ?, ?)`,
+			).run(`01a26b20-dd2a-7570-905e-b60c65bf06b${n}`, `old ${n}`, created, created);
+		}
+		db.close();
+
+		const storage = await openSqliteStorage(dir.path, silentLog);
+		await storage.createIdea(idea);
+		const titles = (await storage.listIdeas(DEFAULT_QUERY)).items.map((i) => i.title);
+		expect(titles).toEqual(["old 1", "old 2", "old 3", "t"]);
+		storage.close();
 		dir.remove();
 	});
 

@@ -1,9 +1,15 @@
-import type { Idea, IdeaCreate, IdeaQuery, IdeaUpdate, TagCount } from "@idea-manager/shared";
+import type { Idea, IdeaCreate, IdeaMove, IdeaQuery, IdeaUpdate, TagCount } from "@idea-manager/shared";
 
 export type UpdateResult =
 	| { outcome: "updated"; idea: Idea }
 	| { outcome: "not_found" }
 	| { outcome: "conflict"; currentVersion: number };
+
+export type MoveResult =
+	| { outcome: "moved"; idea: Idea }
+	| { outcome: "not_found" }
+	| { outcome: "target_not_found" }
+	| { outcome: "self" };
 
 /**
  * The only way the rest of the server touches the database (ADR 0002).
@@ -20,5 +26,10 @@ export interface Storage {
 	createIdea(input: IdeaCreate): Promise<Idea>;
 	/** Applies `changes` only if the Idea is still at `changes.version` (optimistic concurrency, ADR 0003). */
 	updateIdea(id: string, changes: IdeaUpdate): Promise<UpdateResult>;
+	/**
+	 * Places the Idea directly before or after another in the overall Priority order. Only the moved Idea
+	 * changes (its version goes up), so moving within a filtered view leaves every other Idea where it was.
+	 */
+	moveIdea(id: string, move: IdeaMove): Promise<MoveResult>;
 	close(): void;
 }

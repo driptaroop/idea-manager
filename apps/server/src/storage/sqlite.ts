@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { backup, DatabaseSync } from "node:sqlite";
+import { backup, DatabaseSync, type StatementSync } from "node:sqlite";
 import {
 	type Competitor,
 	type Idea,
@@ -17,12 +17,21 @@ import {
 } from "@idea-manager/shared";
 import { v7 as uuidv7 } from "uuid";
 import type { Logger } from "../log.ts";
-import type { Storage, UpdateResult } from "./storage.ts";
+import { keyBetween, keysInOrder } from "./position.ts";
+import type { MoveResult, Storage, UpdateResult } from "./storage.ts";
 
 export const DB_FILE = "idea-manager.sqlite";
 
+/** SQL, or code for a step SQL can't do on its own. */
+export type Migration = string | ((db: DatabaseSync) => void);
+
+export function applyMigration(db: DatabaseSync, migration: Migration): void {
+	if (typeof migration === "string") db.exec(migration);
+	else migration(db);
+}
+
 /** Applied in order; PRAGMA user_version records how many have run. Never edit one that has shipped. */
-export const MIGRATIONS: readonly string[] = [
+export const MIGRATIONS: readonly Migration[] = [
 	`CREATE TABLE ideas (
 		id TEXT PRIMARY KEY,
 		title TEXT NOT NULL,
@@ -63,6 +72,16 @@ export const MIGRATIONS: readonly string[] = [
 		PRIMARY KEY (idea_id, tag)
 	) STRICT;
 	CREATE INDEX idea_tags_by_tag ON idea_tags (tag);`,
+	// Priority order: existing Ideas keep the order they were shown in until now, creation order.
+	(db) => {
+		db.exec("ALTER TABLE ideas ADD COLUMN position TEXT NOT NULL DEFAULT ''");
+		const ids = db.prepare("SELECT id FROM ideas ORDER BY created_at, id").all() as { id: string }[];
+		const setPosition = db.prepare("UPDATE ideas SET position = ? WHERE id = ?");
+		keysInOrder(ids.length).forEach((key, i) => {
+			setPosition.run(key, (ids[i] as { id: string }).id);
+		});
+		db.exec("CREATE UNIQUE INDEX ideas_by_position ON ideas (position)");
+	},
 ];
 
 /** Idea field → column, for every field an update may change. Also the allowlist for building SET clauses. */
@@ -88,6 +107,8 @@ type IdeaRow = {
 	status: string;
 	source: string;
 	archived: number;
+	/** Priority order key; see position.ts. */
+	position: string;
 	version: number;
 	created_at: string;
 	updated_at: string;
@@ -144,8 +165,7 @@ function whereClause(query: IdeaQuery): { where: string; params: string[] } {
 /** Lifecycle order, for sort=status (alphabetical would put Building before Raw). */
 const STATUS_RANK = `CASE status ${STATUSES.map((s, i) => `WHEN '${s}' THEN ${i}`).join(" ")} END`;
 
-// shortcut: Priority order is creation order until ticket 07 adds position keys; then this becomes the key.
-const PRIORITY = ["created_at", "id"];
+const PRIORITY = ["position"];
 
 function orderBy({ sort, order }: IdeaQuery): string {
 	const dir = order === "desc" ? "DESC" : "ASC";
@@ -159,6 +179,10 @@ function orderBy({ sort, order }: IdeaQuery): string {
 	// The sort runs in the chosen direction; ties always fall back to Priority order, top first.
 	const tieBreak = sort === "priority" ? PRIORITY.map((c) => `${c} ${dir}`) : PRIORITY.map((c) => `${c} ASC`);
 	return [...primary[sort].map((c) => `${c} ${dir}`), ...tieBreak].join(", ");
+}
+
+function neighbour(statement: StatementSync, position: string, movingId: string): string | null {
+	return (statement.get(position, movingId) as { position: string } | undefined)?.position ?? null;
 }
 
 /** Writes a consistent snapshot of a live database (safe while WAL writes are in flight). */
@@ -191,7 +215,7 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 		for (let v = current; v < migrations.length; v++) {
 			db.exec("BEGIN");
 			try {
-				db.exec(migrations[v] as string);
+				applyMigration(db, migrations[v] as Migration);
 				db.exec(`PRAGMA user_version = ${v + 1}`);
 				db.exec("COMMIT");
 			} catch (err) {
@@ -205,9 +229,20 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 
 	const longColumns = LONG_FIELDS.map((f) => COLUMNS[f]);
 	const insert = db.prepare(
-		`INSERT INTO ideas (id, title, short_description, kind, status, source, archived, version, created_at, updated_at,
-		   ${longColumns.join(", ")})
-		 VALUES (?, ?, ?, ?, 'raw', ?, 0, 1, ?, ?, ${longColumns.map(() => "?").join(", ")}) RETURNING *`,
+		`INSERT INTO ideas (id, title, short_description, kind, status, source, archived, position, version, created_at,
+		   updated_at, ${longColumns.join(", ")})
+		 VALUES (?, ?, ?, ?, 'raw', ?, 0, ?, 1, ?, ?, ${longColumns.map(() => "?").join(", ")}) RETURNING *`,
+	);
+	const lastPosition = db.prepare("SELECT max(position) AS position FROM ideas");
+	// The nearest Idea on either side of a position, leaving out the Idea being moved.
+	const nextPosition = db.prepare(
+		"SELECT position FROM ideas WHERE position > ? AND id <> ? ORDER BY position LIMIT 1",
+	);
+	const previousPosition = db.prepare(
+		"SELECT position FROM ideas WHERE position < ? AND id <> ? ORDER BY position DESC LIMIT 1",
+	);
+	const setPosition = db.prepare(
+		"UPDATE ideas SET position = ?, version = version + 1, updated_at = ? WHERE id = ? RETURNING *",
 	);
 	const get = db.prepare("SELECT * FROM ideas WHERE id = ?");
 	const competitorsOf = db.prepare("SELECT name, url, notes FROM competitors WHERE idea_id = ? ORDER BY position");
@@ -307,12 +342,15 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 			const now = new Date().toISOString();
 			const id = uuidv7();
 			return transaction(() => {
+				// New Ideas join the bottom of the Priority order, Archived ones included, so each has to earn its rank.
+				const last = (lastPosition.get() as { position: string | null }).position;
 				const row = insert.get(
 					id,
 					input.title,
 					input.shortDescription,
 					input.kind,
 					input.source ?? "manual",
+					keyBetween(last, null),
 					now,
 					now,
 					...LONG_FIELDS.map((f) => input[f] ?? null),
@@ -357,6 +395,22 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 				}
 				writeLists(id, { tags, competitors, links });
 				return { outcome: "updated", idea: toIdea(row, listsOf(id)) };
+			});
+		},
+		async moveIdea(id, move): Promise<MoveResult> {
+			const targetId = "before" in move ? move.before : move.after;
+			return transaction((): MoveResult => {
+				if (!get.get(id)) return { outcome: "not_found" };
+				if (targetId === id) return { outcome: "self" };
+				const target = get.get(targetId) as IdeaRow | undefined;
+				if (!target) return { outcome: "target_not_found" };
+				// Between the target and its neighbour on the far side, in the order of every Idea (Archived too).
+				const position =
+					"before" in move
+						? keyBetween(neighbour(previousPosition, target.position, id), target.position)
+						: keyBetween(target.position, neighbour(nextPosition, target.position, id));
+				const row = setPosition.get(position, new Date().toISOString(), id) as IdeaRow;
+				return { outcome: "moved", idea: toIdea(row, listsOf(id)) };
 			});
 		},
 		close() {
