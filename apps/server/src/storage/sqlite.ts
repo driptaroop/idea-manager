@@ -5,11 +5,13 @@ import {
 	type Competitor,
 	type Idea,
 	type IdeaCreate,
+	type IdeaQuery,
 	type IdeaUpdate,
 	type Kind,
 	type Link,
 	LONG_FIELDS,
 	type LongField,
+	STATUSES,
 	type Status,
 	type TagCount,
 } from "@idea-manager/shared";
@@ -110,6 +112,55 @@ const toIdea = (r: IdeaRow, lists: Lists): Idea => ({
 	updatedAt: r.updated_at,
 });
 
+/**
+ * The WHERE clause for a list query. Values of one filter are OR-ed, different filters AND-ed, and every
+ * listed Tag is required. Only placeholders carry user input; column names come from this code.
+ */
+function whereClause(query: IdeaQuery): { where: string; params: string[] } {
+	const parts: string[] = [];
+	const params: string[] = [];
+	const anyOf = (column: string, values: string[]) => {
+		if (values.length === 0) return;
+		parts.push(`${column} IN (${values.map(() => "?").join(", ")})`);
+		params.push(...values);
+	};
+	anyOf("kind", query.kind);
+	anyOf("status", query.status);
+	anyOf("source", query.source);
+	for (const tag of query.tag) {
+		parts.push("EXISTS (SELECT 1 FROM idea_tags t WHERE t.idea_id = ideas.id AND t.tag = ?)");
+		params.push(tag);
+	}
+	if (query.q) {
+		const needle = query.q.normalize("NFC").toLowerCase();
+		parts.push(
+			"(instr(fold(title), ?) > 0 OR instr(fold(short_description), ?) > 0 OR instr(fold(coalesce(pitch, '')), ?) > 0)",
+		);
+		params.push(needle, needle, needle);
+	}
+	return { where: parts.length ? `WHERE ${parts.join(" AND ")}` : "", params };
+}
+
+/** Lifecycle order, for sort=status (alphabetical would put Building before Raw). */
+const STATUS_RANK = `CASE status ${STATUSES.map((s, i) => `WHEN '${s}' THEN ${i}`).join(" ")} END`;
+
+// shortcut: Priority order is creation order until ticket 07 adds position keys; then this becomes the key.
+const PRIORITY = ["created_at", "id"];
+
+function orderBy({ sort, order }: IdeaQuery): string {
+	const dir = order === "desc" ? "DESC" : "ASC";
+	const primary: Record<IdeaQuery["sort"], string[]> = {
+		priority: [],
+		created: ["created_at"],
+		updated: ["updated_at"],
+		title: ["fold(title)"],
+		status: [STATUS_RANK],
+	};
+	// The sort runs in the chosen direction; ties always fall back to Priority order, top first.
+	const tieBreak = sort === "priority" ? PRIORITY.map((c) => `${c} ${dir}`) : PRIORITY.map((c) => `${c} ASC`);
+	return [...primary[sort].map((c) => `${c} ${dir}`), ...tieBreak].join(", ");
+}
+
 /** Writes a consistent snapshot of a live database (safe while WAL writes are in flight). */
 export async function snapshot(db: DatabaseSync, path: string): Promise<void> {
 	await backup(db, path);
@@ -122,6 +173,8 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 	const existed = existsSync(path);
 	const db = new DatabaseSync(path);
 	db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+	// Case folding for search and title sorting. SQLite's own lower() and LIKE only fold ASCII ("Ü" ≠ "ü").
+	db.function("fold", { deterministic: true }, (s) => (typeof s === "string" ? s.normalize("NFC").toLowerCase() : s));
 
 	const current = (db.prepare("PRAGMA user_version").get() as { user_version: number }).user_version;
 	if (current > migrations.length) {
@@ -156,14 +209,22 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 		   ${longColumns.join(", ")})
 		 VALUES (?, ?, ?, ?, 'raw', ?, 0, 1, ?, ?, ${longColumns.map(() => "?").join(", ")}) RETURNING *`,
 	);
-	const list = db.prepare("SELECT * FROM ideas ORDER BY created_at, id");
 	const get = db.prepare("SELECT * FROM ideas WHERE id = ?");
 	const competitorsOf = db.prepare("SELECT name, url, notes FROM competitors WHERE idea_id = ? ORDER BY position");
 	const linksOf = db.prepare("SELECT label, url FROM links WHERE idea_id = ? ORDER BY position");
-	const allCompetitors = db.prepare("SELECT idea_id, name, url, notes FROM competitors ORDER BY idea_id, position");
-	const allLinks = db.prepare("SELECT idea_id, label, url FROM links ORDER BY idea_id, position");
+	// The lists for one page of Ideas, given their ids as a JSON array.
+	const pageIds = "SELECT value FROM json_each(?)";
+	const allCompetitors = db.prepare(
+		`SELECT idea_id, name, url, notes FROM competitors WHERE idea_id IN (${pageIds}) ORDER BY idea_id, position`,
+	);
+	const allLinks = db.prepare(
+		`SELECT idea_id, label, url FROM links WHERE idea_id IN (${pageIds}) ORDER BY idea_id, position`,
+	);
 	const tagsOf = db.prepare("SELECT tag FROM idea_tags WHERE idea_id = ? ORDER BY tag");
-	const allTags = db.prepare("SELECT idea_id, tag FROM idea_tags ORDER BY idea_id, tag");
+	const allTags = db.prepare(`SELECT idea_id, tag FROM idea_tags WHERE idea_id IN (${pageIds}) ORDER BY idea_id, tag`);
+	const sourceCounts = db.prepare(
+		"SELECT source AS name, COUNT(*) AS count FROM ideas GROUP BY source ORDER BY count DESC, source",
+	);
 	const deleteTags = db.prepare("DELETE FROM idea_tags WHERE idea_id = ?");
 	const insertTag = db.prepare("INSERT INTO idea_tags (idea_id, tag) VALUES (?, ?)");
 	const tagCounts = db.prepare(
@@ -215,7 +276,14 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 	}
 
 	return {
-		async listIdeas() {
+		async listIdeas(query) {
+			const { where, params } = whereClause(query);
+			const total = (db.prepare(`SELECT COUNT(*) AS n FROM ideas ${where}`).get(...params) as { n: number }).n;
+			const rows = db
+				.prepare(`SELECT * FROM ideas ${where} ORDER BY ${orderBy(query)} LIMIT ? OFFSET ?`)
+				.all(...params, query.limit, query.offset) as IdeaRow[];
+
+			const ids = JSON.stringify(rows.map((r) => r.id));
 			const byIdea = new Map<string, Lists>();
 			const listsFor = (id: string) => {
 				const found = byIdea.get(id);
@@ -224,17 +292,16 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 				byIdea.set(id, made);
 				return made;
 			};
-			for (const { idea_id, ...c } of allCompetitors.all() as (Competitor & { idea_id: string })[]) {
+			for (const { idea_id, ...c } of allCompetitors.all(ids) as (Competitor & { idea_id: string })[]) {
 				listsFor(idea_id).competitors.push(c);
 			}
-			for (const { idea_id, tag } of allTags.all() as { idea_id: string; tag: string }[]) {
+			for (const { idea_id, tag } of allTags.all(ids) as { idea_id: string; tag: string }[]) {
 				listsFor(idea_id).tags.push(tag);
 			}
-			for (const { idea_id, ...l } of allLinks.all() as (Link & { idea_id: string })[]) {
+			for (const { idea_id, ...l } of allLinks.all(ids) as (Link & { idea_id: string })[]) {
 				listsFor(idea_id).links.push(l);
 			}
-			const items = (list.all() as IdeaRow[]).map((r) => toIdea(r, listsFor(r.id)));
-			return { items, total: items.length };
+			return { items: rows.map((r) => toIdea(r, listsFor(r.id))), total };
 		},
 		async createIdea(input: IdeaCreate) {
 			const now = new Date().toISOString();
@@ -257,6 +324,9 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 		async getIdea(id) {
 			const row = get.get(id) as IdeaRow | undefined;
 			return row ? toIdea(row, listsOf(id)) : null;
+		},
+		async listSources() {
+			return sourceCounts.all() as TagCount[];
 		},
 		async listTags() {
 			return tagCounts.all() as TagCount[];

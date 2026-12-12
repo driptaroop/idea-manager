@@ -2,7 +2,9 @@ import { Check, Menu } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
 import styles from "./Header.module.css";
+import menu from "./Menu.module.css";
 import { linkClick } from "./router.ts";
+import { SearchBox } from "./SearchBox.tsx";
 import { getTheme, setTheme, THEMES, type Theme } from "./theme.ts";
 
 const THEME_LABELS: Record<Theme, string> = { system: "Match system", light: "Light", dark: "Dark" };
@@ -17,6 +19,7 @@ export function Header({ onAddIdea }: Props) {
 			<a href="/" className={styles.name} onClick={linkClick("/")}>
 				Idea Manager
 			</a>
+			<SearchBox />
 			<div className={styles.actions}>
 				{onAddIdea && (
 					<button type="button" className="button" data-variant="primary" onClick={onAddIdea}>
@@ -28,8 +31,8 @@ export function Header({ onAddIdea }: Props) {
 						<Menu aria-hidden size={20} />
 					</DropdownMenu.Trigger>
 					<DropdownMenu.Portal>
-						<DropdownMenu.Content className={styles.menu} align="end" sideOffset={6}>
-							<DropdownMenu.Label className={styles.menuLabel}>Theme</DropdownMenu.Label>
+						<DropdownMenu.Content className={menu.menu} align="end" sideOffset={6}>
+							<DropdownMenu.Label className={menu.label}>Theme</DropdownMenu.Label>
 							<DropdownMenu.RadioGroup
 								value={theme}
 								onValueChange={(value) => {
@@ -38,8 +41,8 @@ export function Header({ onAddIdea }: Props) {
 								}}
 							>
 								{THEMES.map((t) => (
-									<DropdownMenu.RadioItem key={t} value={t} className={styles.menuItem}>
-										<span className={styles.indicator}>
+									<DropdownMenu.RadioItem key={t} value={t} className={menu.item}>
+										<span className={menu.indicator}>
 											<DropdownMenu.ItemIndicator>
 												<Check aria-hidden size={16} />
 											</DropdownMenu.ItemIndicator>

@@ -136,7 +136,10 @@ export const Idea = z.object({
 
 export const IdeaList = z.object({
 	items: z.array(Idea),
+	/** How many Ideas match, across all pages. */
 	total: z.int().min(0),
+	limit: z.int().min(1),
+	offset: z.int().min(0),
 });
 
 export const ProblemDetails = z.object({

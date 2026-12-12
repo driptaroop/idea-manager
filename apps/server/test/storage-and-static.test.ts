@@ -1,6 +1,7 @@
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import { DEFAULT_QUERY } from "@idea-manager/shared";
 import { describe, expect, it } from "vitest";
 import { DB_FILE, MIGRATIONS, openSqliteStorage } from "../src/storage/sqlite.ts";
 import { silentLog, startTestServer, tempDir } from "./helpers.ts";
@@ -32,7 +33,7 @@ describe("migrations", () => {
 		oldDatabase(dir.path, 1);
 
 		const storage = await openSqliteStorage(dir.path, silentLog);
-		const [upgraded] = (await storage.listIdeas()).items;
+		const [upgraded] = (await storage.listIdeas(DEFAULT_QUERY)).items;
 		expect(upgraded).toMatchObject({ title: "old", pitch: null, usp: null });
 		storage.close();
 
@@ -65,7 +66,7 @@ describe("migrations", () => {
 		await a.createIdea(idea);
 		a.close();
 		const b = await openSqliteStorage(dir.path, silentLog);
-		expect((await b.listIdeas()).total).toBe(1);
+		expect((await b.listIdeas(DEFAULT_QUERY)).total).toBe(1);
 		b.close();
 		dir.remove();
 	});

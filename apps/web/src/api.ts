@@ -1,11 +1,13 @@
-import type {
-	FieldError,
-	Idea,
-	IdeaCreateInput,
-	IdeaList,
-	IdeaUpdateInput,
-	ProblemDetails,
-	TagList,
+import {
+	type FieldError,
+	type Idea,
+	type IdeaCreateInput,
+	type IdeaList,
+	type IdeaQuery,
+	type IdeaUpdateInput,
+	type ProblemDetails,
+	type TagList,
+	writeIdeaQuery,
 } from "@idea-manager/shared";
 
 /** A failed API call, carrying the server's Problem Details. */
@@ -40,9 +42,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-	listIdeas: () => request<IdeaList>("/ideas"),
+	listIdeas: (query: Partial<IdeaQuery> = {}) => {
+		const search = writeIdeaQuery(query).toString();
+		return request<IdeaList>(`/ideas${search ? `?${search}` : ""}`);
+	},
 	createIdea: (input: IdeaCreateInput) => request<Idea>("/ideas", { method: "POST", body: JSON.stringify(input) }),
 	listTags: () => request<TagList>("/tags"),
+	/** Same shape as Tags: every Source in use, with counts. */
+	listSources: () => request<TagList>("/sources"),
 	getIdea: (id: string) => request<Idea>(`/ideas/${encodeURIComponent(id)}`),
 	updateIdea: (id: string, changes: IdeaUpdateInput) =>
 		request<Idea>(`/ideas/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(changes) }),

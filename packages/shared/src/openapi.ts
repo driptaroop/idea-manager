@@ -1,11 +1,26 @@
 import { z } from "zod";
-import { Idea, IdeaCreate, IdeaList, IdeaUpdate, ProblemDetails } from "./idea.ts";
-import { TagList } from "./tags.ts";
+import { Idea, IdeaCreate, IdeaList, IdeaUpdate, KINDS, ProblemDetails, STATUSES } from "./idea.ts";
+import { PAGE, SORTS } from "./query.ts";
+import { SourceList, TagList } from "./tags.ts";
 
 const schema = (s: z.ZodType, io: "input" | "output" = "output") => {
 	const { $schema: _, ...rest } = z.toJSONSchema(s, { io, unrepresentable: "any" });
 	return rest;
 };
+
+const queryParam = (name: string, description: string, schema: object) => ({
+	name,
+	in: "query",
+	required: false,
+	description,
+	schema,
+});
+/** A repeatable query parameter: `?kind=tool&kind=product`. */
+const listParam = (name: string, description: string, items: object) => ({
+	...queryParam(name, `${description} Repeat to give several.`, { type: "array", items }),
+	style: "form",
+	explode: true,
+});
 
 const problem = (description: string) => ({
 	description,
@@ -31,8 +46,43 @@ export function buildOpenApi(version: string) {
 			"/ideas": {
 				get: {
 					operationId: "listIdeas",
-					summary: "List Ideas",
-					responses: { "200": json("IdeaList", "The Ideas") },
+					summary: "List Ideas, filtered, searched, sorted and paginated",
+					description:
+						"Values of one filter are OR-ed (`status=raw&status=exploring`); different filters are AND-ed; " +
+						"several `tag` values are AND-ed (an Idea must have every listed Tag). Ties in any sort fall back " +
+						"to Priority order. Unknown parameters are rejected with 422, so a typo can't silently widen the list.",
+					parameters: [
+						listParam("kind", "Only these Kinds.", { type: "string", enum: [...KINDS] }),
+						listParam("status", "Only these Statuses.", { type: "string", enum: [...STATUSES] }),
+						listParam("tag", "Only Ideas with every one of these Tags (normalised like stored Tags).", {
+							type: "string",
+						}),
+						listParam("source", "Only Ideas from these Sources (exact match).", { type: "string" }),
+						queryParam("q", "Case-insensitive text search over title, Short description and Pitch.", {
+							type: "string",
+						}),
+						queryParam("sort", "What to sort by. Status sorts in lifecycle order (Raw first).", {
+							type: "string",
+							enum: [...SORTS],
+							default: "priority",
+						}),
+						queryParam(
+							"order",
+							"Sort direction. Defaults to each sort's natural one: newest first for `created` and `updated`, otherwise ascending.",
+							{ type: "string", enum: ["asc", "desc"] },
+						),
+						queryParam("limit", "Page size.", {
+							type: "integer",
+							minimum: 1,
+							maximum: PAGE.maxLimit,
+							default: PAGE.defaultLimit,
+						}),
+						queryParam("offset", "How many matching Ideas to skip.", { type: "integer", minimum: 0, default: 0 }),
+					],
+					responses: {
+						"200": json("IdeaList", "One page of matching Ideas, with the total that match"),
+						"422": problem("A parameter is unknown or has a bad value; `errors` lists each"),
+					},
 				},
 				post: {
 					operationId: "createIdea",
@@ -83,6 +133,14 @@ export function buildOpenApi(version: string) {
 					responses: { "200": json("TagList", "The Tags") },
 				},
 			},
+			"/sources": {
+				get: {
+					operationId: "listSources",
+					summary: "Every Source in use, with how many Ideas have it",
+					description: "Sorted by count, most used first, then by name. Useful for the Source filter.",
+					responses: { "200": json("SourceList", "The Sources") },
+				},
+			},
 			"/health": {
 				get: {
 					operationId: "health",
@@ -105,6 +163,7 @@ export function buildOpenApi(version: string) {
 				IdeaUpdate: schema(IdeaUpdate, "input"),
 				IdeaList: schema(IdeaList),
 				TagList: schema(TagList),
+				SourceList: schema(SourceList),
 				ProblemDetails: schema(ProblemDetails),
 			},
 		},

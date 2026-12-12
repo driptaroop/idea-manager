@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { buildOpenApi, IdeaCreate, parseIdeaUpdate, toFieldErrors } from "@idea-manager/shared";
+import { buildOpenApi, IdeaCreate, parseIdeaUpdate, readIdeaQuery, toFieldErrors } from "@idea-manager/shared";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Logger } from "./log.ts";
@@ -38,8 +38,14 @@ export function createApp({ storage, log, webDir }: AppDeps) {
 	const openapi = buildOpenApi(API_VERSION);
 	api.get("/openapi.json", (c) => c.json(openapi));
 
-	api.get("/ideas", async (c) => c.json(await storage.listIdeas()));
+	api.get("/ideas", async (c) => {
+		const { query, errors } = readIdeaQuery(new URL(c.req.url).searchParams);
+		if (errors.length > 0) return problem(422, "Invalid query", { errors });
+		const { items, total } = await storage.listIdeas(query);
+		return c.json({ items, total, limit: query.limit, offset: query.offset });
+	});
 	api.get("/tags", async (c) => c.json({ items: await storage.listTags() }));
+	api.get("/sources", async (c) => c.json({ items: await storage.listSources() }));
 
 	api.post("/ideas", async (c) => {
 		const body = await readJson(c);

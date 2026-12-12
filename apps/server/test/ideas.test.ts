@@ -78,10 +78,15 @@ describe("POST /api/v1/ideas", () => {
 
 describe("GET /api/v1/ideas", () => {
 	it("is empty at first", async () => {
-		expect(IdeaList.parse(await (await server.get("/api/v1/ideas")).json())).toEqual({ items: [], total: 0 });
+		expect(IdeaList.parse(await (await server.get("/api/v1/ideas")).json())).toEqual({
+			items: [],
+			total: 0,
+			limit: 50,
+			offset: 0,
+		});
 	});
 
-	it("lists created Ideas oldest first", async () => {
+	it("lists created Ideas in Priority order (oldest first until ticket 07)", async () => {
 		for (const title of ["one", "two", "three"]) await server.post("/api/v1/ideas", { ...valid, title });
 		const list = IdeaList.parse(await (await server.get("/api/v1/ideas")).json());
 		expect(list.total).toBe(3);

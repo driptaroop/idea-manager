@@ -40,23 +40,34 @@ if (typeof window !== "undefined") {
 	});
 }
 
-export function navigate(to: string): void {
+/**
+ * Goes to `to` (a path with an optional query string). `replace` updates the current history entry
+ * instead of adding one, for changes like typing in search that shouldn't each need a Back press.
+ */
+export function navigate(to: string, { replace = false }: { replace?: boolean } = {}): void {
 	if (to === current) return;
 	if (!allowed()) return;
-	history.pushState(null, "", to);
+	const samePage = new URL(to, window.location.origin).pathname === window.location.pathname;
+	history[replace ? "replaceState" : "pushState"](null, "", to);
 	current = to;
-	window.scrollTo(0, 0);
+	if (!samePage) window.scrollTo(0, 0);
 	notify();
 }
 
+const subscribe = (listener: () => void) => {
+	listeners.add(listener);
+	return () => {
+		listeners.delete(listener);
+	};
+};
+
+/** The current query string, e.g. "?status=raw&q=grep" (or ""), re-rendering when it changes. */
+export function useSearch(): string {
+	return useSyncExternalStore(subscribe, () => window.location.search);
+}
+
 export function useRoute(): Route {
-	const pathname = useSyncExternalStore(
-		(listener) => {
-			listeners.add(listener);
-			return () => listeners.delete(listener);
-		},
-		() => window.location.pathname,
-	);
+	const pathname = useSyncExternalStore(subscribe, () => window.location.pathname);
 	return parseRoute(pathname);
 }
 

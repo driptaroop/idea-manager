@@ -32,5 +32,7 @@ export const Tags = z
 
 export const TagCount = z.object({ name: z.string(), count: z.int().min(1) });
 export const TagList = z.object({ items: z.array(TagCount) });
+/** Sources in use, with counts: the same shape as Tags. */
+export const SourceList = TagList;
 export type TagCount = z.infer<typeof TagCount>;
 export type TagList = z.infer<typeof TagList>;

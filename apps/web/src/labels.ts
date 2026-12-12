@@ -1,4 +1,4 @@
-import type { Kind, LongField, Status } from "@idea-manager/shared";
+import type { Kind, LongField, Order, Sort, Status } from "@idea-manager/shared";
 
 export const KIND_LABELS: Record<Kind, string> = {
 	startup: "Startup",
@@ -53,6 +53,23 @@ export const DETAILS: Detail[] = [
 	"links",
 ];
 export const isList = (d: string): d is ListName => d === "competitors" || d === "links";
+
+export const SORT_LABELS: Record<Sort, string> = {
+	priority: "Priority",
+	created: "Date added",
+	updated: "Last updated",
+	title: "Title",
+	status: "Status",
+};
+
+/** Each sort's two directions, in words that say what comes first. */
+export const ORDER_LABELS: Record<Sort, Record<Order, string>> = {
+	priority: { asc: "Top first", desc: "Bottom first" },
+	created: { desc: "Newest first", asc: "Oldest first" },
+	updated: { desc: "Newest first", asc: "Oldest first" },
+	title: { asc: "A to Z", desc: "Z to A" },
+	status: { asc: "Raw first", desc: "Rejected first" },
+};
 
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 

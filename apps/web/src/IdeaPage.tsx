@@ -16,6 +16,7 @@ import {
 	STATUS_LABELS,
 } from "./labels.ts";
 import { Markdown } from "./Markdown.tsx";
+import menu from "./Menu.module.css";
 import { linkClick } from "./router.ts";
 import { StatusStamp } from "./StatusStamp.tsx";
 import { Tags } from "./Tags.tsx";
@@ -130,11 +131,11 @@ export function IdeaPage({ id }: { id: string }) {
 							<DropdownMenu.Root>
 								<DropdownMenu.Trigger className={styles.quiet}>Change status</DropdownMenu.Trigger>
 								<DropdownMenu.Portal>
-									<DropdownMenu.Content className={styles.menu} align="end" sideOffset={6}>
+									<DropdownMenu.Content className={menu.menu} align="end" sideOffset={6}>
 										<DropdownMenu.RadioGroup value={idea.status} onValueChange={(v) => void changeStatus(v as Status)}>
 											{STATUSES.map((s) => (
-												<DropdownMenu.RadioItem key={s} value={s} className={styles.menuItem}>
-													<span className={styles.indicator}>
+												<DropdownMenu.RadioItem key={s} value={s} className={menu.item}>
+													<span className={menu.indicator}>
 														<DropdownMenu.ItemIndicator>
 															<Check aria-hidden size={16} />
 														</DropdownMenu.ItemIndicator>
