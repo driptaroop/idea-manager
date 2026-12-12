@@ -1,4 +1,4 @@
-import { Check, Download, Menu } from "lucide-react";
+import { Check, Download, Keyboard, Menu } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useEffect, useState } from "react";
 import { api } from "./api.ts";
@@ -11,9 +11,9 @@ import { forgetToken, getToken } from "./token.ts";
 
 const THEME_LABELS: Record<Theme, string> = { system: "Match system", light: "Light", dark: "Dark" };
 
-type Props = { onAddIdea?: () => void };
+type Props = { onAddIdea?: () => void; onShowShortcuts: () => void };
 
-export function Header({ onAddIdea }: Props) {
+export function Header({ onAddIdea, onShowShortcuts }: Props) {
 	const [theme, setThemeState] = useState<Theme>(getTheme);
 	const [hasToken, setHasToken] = useState(false);
 	const [exportNote, setExportNote] = useState<{ text: string; failed?: boolean } | null>(null);
@@ -50,7 +50,7 @@ export function Header({ onAddIdea }: Props) {
 			<SearchBox />
 			<div className={styles.actions}>
 				{onAddIdea && (
-					<button type="button" className="button" data-variant="primary" onClick={onAddIdea}>
+					<button type="button" className="button" data-variant="primary" onClick={onAddIdea} aria-keyshortcuts="n">
 						Add idea
 					</button>
 				)}
@@ -80,6 +80,13 @@ export function Header({ onAddIdea }: Props) {
 								))}
 							</DropdownMenu.RadioGroup>
 							<DropdownMenu.Separator className={menu.separator} />
+							<DropdownMenu.Item className={menu.item} onSelect={onShowShortcuts} aria-keyshortcuts="?">
+								<span className={menu.indicator}>
+									<Keyboard aria-hidden size={16} />
+								</span>
+								Keyboard shortcuts
+								<kbd className={menu.aside}>?</kbd>
+							</DropdownMenu.Item>
 							<DropdownMenu.Item className={menu.item} onSelect={() => void exportData()}>
 								<span className={menu.indicator}>
 									<Download aria-hidden size={16} />

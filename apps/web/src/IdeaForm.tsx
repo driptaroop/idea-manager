@@ -222,6 +222,13 @@ export function IdeaForm(props: Props) {
 		<form
 			ref={formRef}
 			onSubmit={submit}
+			onKeyDown={(e) => {
+				// Esc cancels, from any field. An open suggestion list takes it first, to close itself.
+				if (e.key !== "Escape" || e.defaultPrevented) return;
+				if ((e.target as HTMLElement).getAttribute("aria-expanded") === "true") return;
+				e.preventDefault();
+				if (changeCount === 0 || window.confirm("Leave without saving? Your changes will be lost.")) props.onCancel();
+			}}
 			noValidate
 			aria-label={props.mode === "create" ? "Add idea" : "Edit idea"}
 			className={styles.card}

@@ -1,0 +1,49 @@
+/* The shortcut list: keys in a fixed column on the left, what they do on the right. */
+.list {
+	display: grid;
+	margin: 0;
+}
+
+.row {
+	display: grid;
+	grid-template-columns: 7.5rem minmax(0, 1fr);
+	gap: var(--space-3);
+	align-items: baseline;
+	padding: var(--space-2) 0;
+}
+
+.row + .row {
+	border-top: 1px solid var(--rule);
+}
+
+.keys {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: var(--space-1);
+}
+
+.key {
+	display: inline-block;
+	min-width: 1.6em;
+	padding: 0 0.4em;
+	border: 1px solid var(--rule);
+	border-bottom-width: 2px;
+	border-radius: var(--radius-control);
+	background: var(--drawer);
+	color: var(--ink);
+	font-family: var(--font-ui);
+	font-size: var(--text-sm);
+	line-height: 1.6;
+	text-align: center;
+}
+
+.joiner {
+	margin-right: var(--space-1);
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+
+.action {
+	margin: 0;
+}

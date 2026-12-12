@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { navigate, useRoute, useSearch } from "./router.ts";
 import styles from "./SearchBox.module.css";
+import { useShortcut } from "./shortcuts.ts";
 
 const DELAY_MS = 250;
 
@@ -17,6 +18,8 @@ export function SearchBox() {
 	const urlQ = onDashboard ? (new URLSearchParams(search).get("q") ?? "") : "";
 	const [text, setText] = useState(urlQ);
 	const lastSent = useRef(urlQ);
+	const input = useRef<HTMLInputElement>(null);
+	useShortcut("/", () => input.current?.select());
 
 	// When the URL changes from elsewhere (Back, removing the search chip, leaving the Dashboard), follow it.
 	useEffect(() => {
@@ -54,7 +57,9 @@ export function SearchBox() {
 			>
 				<Search aria-hidden size={16} className={styles.icon} />
 				<input
+					ref={input}
 					type="search"
+					aria-keyshortcuts="/"
 					className={styles.input}
 					aria-label="Search ideas"
 					placeholder="Search ideas"

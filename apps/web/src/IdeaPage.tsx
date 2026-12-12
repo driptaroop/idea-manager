@@ -6,6 +6,7 @@ import { ApiError, api } from "./api.ts";
 import { noticeForDashboard } from "./Dashboard.tsx";
 import dialog from "./Dialog.module.css";
 import { IdeaForm } from "./IdeaForm.tsx";
+import { returnFocusTo } from "./IdeaIndex.tsx";
 import styles from "./IdeaPage.module.css";
 import {
 	DETAILS,
@@ -19,8 +20,9 @@ import {
 } from "./labels.ts";
 import { Markdown } from "./Markdown.tsx";
 import menu from "./Menu.module.css";
-import { linkClick, navigate } from "./router.ts";
+import { lastDashboardUrl, linkClick, navigate } from "./router.ts";
 import { StatusStamp } from "./StatusStamp.tsx";
+import { useShortcut } from "./shortcuts.ts";
 import { Tags } from "./Tags.tsx";
 
 type Editing = { field?: Detail } | null;
@@ -50,6 +52,10 @@ export function IdeaPage({ id }: { id: string }) {
 	useEffect(() => {
 		void load();
 	}, [load]);
+
+	useEffect(() => returnFocusTo(id), [id]);
+	useShortcut("e", () => setEditing({}), idea !== null && !editing);
+	useShortcut("Escape", () => navigate(lastDashboardUrl()), !editing);
 
 	useEffect(() => {
 		document.title = idea ? `${idea.title} · Idea Manager` : "Idea Manager";
@@ -95,7 +101,7 @@ export function IdeaPage({ id }: { id: string }) {
 	}
 
 	const back = (
-		<a href="/" className={styles.back} onClick={linkClick("/")}>
+		<a href={lastDashboardUrl()} className={styles.back} onClick={linkClick(lastDashboardUrl())}>
 			<ArrowLeft aria-hidden size={18} />
 			All ideas
 		</a>

@@ -26,8 +26,17 @@ type Blocker = () => boolean;
 const blockers = new Set<Blocker>();
 const allowed = () => [...blockers].every((b) => b());
 
+// The Dashboard view last shown, filters and all, so "back to all ideas" returns to it.
+let dashboardUrl = "/";
+const setCurrent = (url: string) => {
+	if (new URL(url, "http://x").pathname === "/") dashboardUrl = url;
+	return url;
+};
+/** Where "All ideas" leads: the Dashboard as it was last shown. */
+export const lastDashboardUrl = () => dashboardUrl;
+
 // Back/forward can't be cancelled, so when a blocker refuses, put the old URL back.
-let current = typeof window === "undefined" ? "/" : window.location.pathname + window.location.search;
+let current = typeof window === "undefined" ? "/" : setCurrent(window.location.pathname + window.location.search);
 if (typeof window !== "undefined") {
 	window.addEventListener("popstate", () => {
 		const next = window.location.pathname + window.location.search;
@@ -35,7 +44,7 @@ if (typeof window !== "undefined") {
 			history.pushState(null, "", current);
 			return;
 		}
-		current = next;
+		current = setCurrent(next);
 		notify();
 	});
 }
@@ -49,7 +58,7 @@ export function navigate(to: string, { replace = false }: { replace?: boolean } 
 	if (!allowed()) return;
 	const samePage = new URL(to, window.location.origin).pathname === window.location.pathname;
 	history[replace ? "replaceState" : "pushState"](null, "", to);
-	current = to;
+	current = setCurrent(to);
 	if (!samePage) window.scrollTo(0, 0);
 	notify();
 }

@@ -3,11 +3,12 @@ import { DragDropProvider } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import type { Idea } from "@idea-manager/shared";
 import { GripVertical } from "lucide-react";
-import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./IdeaIndex.module.css";
 import { formatDate, KIND_LABELS } from "./labels.ts";
 import { ideaPath, linkClick } from "./router.ts";
 import { StatusStamp } from "./StatusStamp.tsx";
+import { useShortcut } from "./shortcuts.ts";
 import { Tags } from "./Tags.tsx";
 
 type Props = {
@@ -17,6 +18,16 @@ type Props = {
 };
 
 const HELP_ID = "reorder-help";
+
+// The Idea last opened, so the Dashboard can put focus back on its row when you return.
+let returnTo: string | null = null;
+export const returnFocusTo = (id: string | null) => {
+	returnTo = id;
+};
+
+const rowLinks = (list: HTMLElement | null) => [
+	...(list?.querySelectorAll<HTMLAnchorElement>("a[data-row-link]") ?? []),
+];
 
 /** The Dashboard's ruled card index: one Idea per row, Kind in the margin column. */
 export function IdeaIndex({ ideas, onMove }: Props) {
@@ -32,6 +43,26 @@ export function IdeaIndex({ ideas, onMove }: Props) {
 	// set up once, always sees the current list.
 	const current = useRef(ideas);
 	current.current = ideas;
+
+	const listRef = useRef<HTMLUListElement>(null);
+	useEffect(() => {
+		const id = returnTo;
+		returnTo = null;
+		if (id && ideas.some((i) => i.id === id))
+			rowLinks(listRef.current)
+				.find((a) => a.dataset.rowLink === id)
+				?.focus();
+	}, [ideas]);
+
+	/** `j` / `k`: the next or previous row; from outside the list, the first or last. */
+	const step = (by: 1 | -1) => {
+		const all = rowLinks(listRef.current);
+		const at = all.findIndex((a) => a.contains(document.activeElement));
+		const next = at === -1 ? (by === 1 ? 0 : all.length - 1) : Math.min(Math.max(at + by, 0), all.length - 1);
+		all[next]?.focus();
+	};
+	useShortcut("j", () => step(1));
+	useShortcut("k", () => step(-1));
 	const describe = (id: unknown, index: number) => {
 		const idea = current.current.find((i) => i.id === id);
 		return `“${idea?.title ?? "Idea"}” at position ${index + 1} of ${current.current.length}`;
@@ -52,7 +83,7 @@ export function IdeaIndex({ ideas, onMove }: Props) {
 	}
 
 	const list = (
-		<ul className={styles.index} aria-label="Ideas">
+		<ul ref={listRef} className={styles.index} aria-label="Ideas">
 			{ideas.map((idea, index) => (
 				<Row key={idea.id} idea={idea} index={index} reorderable={!!onMove} onKeyDown={(e) => keyMove(e, index)} />
 			))}
@@ -137,6 +168,7 @@ function Row({
 					<a
 						href={ideaPath(idea.id)}
 						className={styles.link}
+						data-row-link={idea.id}
 						onClick={linkClick(ideaPath(idea.id))}
 						aria-describedby={reorderable ? HELP_ID : undefined}
 					>
