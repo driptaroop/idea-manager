@@ -6,3 +6,8 @@ data
 .e2e-data
 test-results
 playwright-report
+.e2e-data-auth
+.github
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm

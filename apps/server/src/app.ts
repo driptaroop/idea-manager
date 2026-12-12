@@ -38,7 +38,9 @@ export function createApp({ storage, log, webDir, apiToken, corsOrigins = [] }: 
 	app.use(async (c, next) => {
 		const start = performance.now();
 		await next();
-		log.info("request", {
+		// Container healthchecks call /health every few seconds; keep them out of the normal log.
+		const level = c.req.path === "/api/v1/health" ? "debug" : "info";
+		log[level]("request", {
 			method: c.req.method,
 			path: c.req.path,
 			status: c.res.status,
