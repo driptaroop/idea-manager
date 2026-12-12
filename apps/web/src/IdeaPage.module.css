@@ -84,9 +84,54 @@
 	margin: 0;
 }
 
-.edit {
-	justify-self: start;
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+}
+
+.headMain > .actions {
 	margin-top: var(--space-2);
+}
+
+.danger {
+	color: var(--danger);
+}
+
+.danger:hover {
+	border-color: var(--danger);
+}
+
+.dangerSolid {
+	border-color: var(--danger);
+	background: var(--danger);
+	color: var(--card);
+	font-weight: 600;
+}
+
+.dangerSolid:hover {
+	filter: brightness(1.08);
+}
+
+/* Filed away: a strip across the top of the card says so and holds the way back. */
+.archivedBar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-2) var(--space-4);
+	padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--margin) + var(--space-4));
+	border-bottom: 1px dashed var(--muted);
+	border-radius: var(--radius-card) var(--radius-card) 0 0;
+	background: repeating-linear-gradient(
+		-45deg,
+		transparent 0 6px,
+		color-mix(in srgb, var(--rule) 35%, transparent) 6px 7px
+	);
+}
+
+.archivedBar p {
+	max-width: 50ch;
 }
 
 .quiet {
@@ -190,6 +235,62 @@
 	color: var(--danger);
 }
 
+.success {
+	padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--margin) + var(--space-4));
+	border-bottom: 1px solid var(--rule);
+	color: var(--ink);
+}
+
+.overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 10;
+	background: color-mix(in srgb, var(--drawer) 70%, transparent);
+}
+
+.dialog {
+	position: fixed;
+	top: 50%;
+	left: 50%;
+	z-index: 11;
+	display: grid;
+	gap: var(--space-3);
+	width: min(28rem, calc(100vw - 2 * var(--space-4)));
+	padding: var(--space-6);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-card);
+	background: var(--card);
+	color: var(--ink);
+	box-shadow: 0 12px 40px light-dark(rgb(30 42 69 / 0.2), rgb(0 0 0 / 0.55));
+	transform: translate(-50%, -50%);
+}
+
+.dialogTitle {
+	font-family: var(--font-card);
+	font-size: var(--text-xl);
+	font-weight: 650;
+	line-height: 1.25;
+	overflow-wrap: anywhere;
+}
+
+.dialogText {
+	color: var(--muted);
+}
+
+.dialogError {
+	padding-left: var(--space-3);
+	border-left: 3px solid var(--danger);
+	font-size: var(--text-sm);
+}
+
+.dialogActions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: var(--space-2);
+	margin-top: var(--space-2);
+}
+
 .missing {
 	padding: var(--space-6) var(--space-4);
 	color: var(--muted);
@@ -230,7 +331,9 @@
 		padding-top: var(--space-1);
 	}
 
-	.note {
+	.note,
+	.success,
+	.archivedBar {
 		padding-left: var(--space-4);
 	}
 }

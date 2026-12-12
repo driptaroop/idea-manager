@@ -1,8 +1,5 @@
-import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { Idea, IdeaList, ProblemDetails } from "@idea-manager/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DB_FILE } from "../src/storage/sqlite.ts";
 import { startTestServer, type TestServer } from "./helpers.ts";
 
 let server: TestServer;
@@ -72,11 +69,10 @@ describe("POST /ideas/:id/move", () => {
 	});
 
 	it("can move relative to an Archived Idea, which keeps its place", async () => {
-		const db = new DatabaseSync(join(server.dataDir, DB_FILE));
-		db.prepare("UPDATE ideas SET archived = 1 WHERE id = ?").run(id("C"));
-		db.close();
+		await server.post(`/api/v1/ideas/${id("C")}/archive`, {});
 		expect((await move("A", { after: id("C") })).status).toBe(200);
-		expect(await order()).toBe("BCADE");
+		expect(await order("?archived=all")).toBe("BCADE");
+		expect(await order()).toBe("BADE");
 	});
 
 	it("is a no-op in order when an Idea is moved to where it already is", async () => {

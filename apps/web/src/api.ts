@@ -39,7 +39,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 			problem ?? { type: "about:blank", title: res.statusText || "Request failed", status: res.status },
 		);
 	}
-	return (await res.json()) as T;
+	return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
 export const api = {
@@ -56,4 +56,8 @@ export const api = {
 		request<Idea>(`/ideas/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(changes) }),
 	moveIdea: (id: string, move: IdeaMove) =>
 		request<Idea>(`/ideas/${encodeURIComponent(id)}/move`, { method: "POST", body: JSON.stringify(move) }),
+	archiveIdea: (id: string) => request<Idea>(`/ideas/${encodeURIComponent(id)}/archive`, { method: "POST" }),
+	restoreIdea: (id: string) => request<Idea>(`/ideas/${encodeURIComponent(id)}/restore`, { method: "POST" }),
+	/** Only an Archived Idea can be deleted; the server answers 409 otherwise. */
+	deleteIdea: (id: string) => request<void>(`/ideas/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };

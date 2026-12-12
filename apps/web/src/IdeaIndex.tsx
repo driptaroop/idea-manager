@@ -110,7 +110,13 @@ function Row({
 }) {
 	const { ref, handleRef, isDragging } = useSortable({ id: idea.id, index, disabled: !reorderable });
 	return (
-		<li ref={ref} className={styles.row} data-dragging={isDragging || undefined} onKeyDown={onKeyDown}>
+		<li
+			ref={ref}
+			className={styles.row}
+			data-dragging={isDragging || undefined}
+			data-archived={idea.archived || undefined}
+			onKeyDown={onKeyDown}
+		>
 			<span className={styles.kind}>
 				{reorderable && (
 					<button
@@ -141,6 +147,7 @@ function Row({
 				<Tags tags={idea.tags} />
 			</div>
 			<div className={styles.meta}>
+				{idea.archived && <span className={styles.archived}>Archived</span>}
 				<StatusStamp status={idea.status} />
 				<time className={styles.updated} dateTime={idea.updatedAt}>
 					<span className="visually-hidden">Updated </span>

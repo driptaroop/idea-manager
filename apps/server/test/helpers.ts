@@ -16,6 +16,7 @@ export type TestServer = RunningServer & {
 	get: (path: string) => Promise<Response>;
 	post: (path: string, body: unknown) => Promise<Response>;
 	patch: (path: string, body: unknown) => Promise<Response>;
+	delete: (path: string) => Promise<Response>;
 	stop: () => Promise<void>;
 };
 
@@ -35,6 +36,7 @@ export async function startTestServer(
 		get: (path) => fetch(`${server.url}${path}`),
 		post: (path, body) => send(server.url, "POST", path, body),
 		patch: (path, body) => send(server.url, "PATCH", path, body),
+		delete: (path) => fetch(`${server.url}${path}`, { method: "DELETE" }),
 		stop: async () => {
 			await server.close();
 			dir.remove();

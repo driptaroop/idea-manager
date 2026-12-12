@@ -18,7 +18,7 @@ import {
 import { v7 as uuidv7 } from "uuid";
 import type { Logger } from "../log.ts";
 import { keyBetween, keysInOrder } from "./position.ts";
-import type { MoveResult, Storage, UpdateResult } from "./storage.ts";
+import type { DeleteResult, MoveResult, Storage, UpdateResult } from "./storage.ts";
 
 export const DB_FILE = "idea-manager.sqlite";
 
@@ -148,6 +148,7 @@ function whereClause(query: IdeaQuery): { where: string; params: string[] } {
 	anyOf("kind", query.kind);
 	anyOf("status", query.status);
 	anyOf("source", query.source);
+	if (query.archived !== "all") parts.push(query.archived === "true" ? "archived = 1" : "archived = 0");
 	for (const tag of query.tag) {
 		parts.push("EXISTS (SELECT 1 FROM idea_tags t WHERE t.idea_id = ideas.id AND t.tag = ?)");
 		params.push(tag);
@@ -245,6 +246,11 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 		"UPDATE ideas SET position = ?, version = version + 1, updated_at = ? WHERE id = ? RETURNING *",
 	);
 	const get = db.prepare("SELECT * FROM ideas WHERE id = ?");
+	const setArchived = db.prepare(
+		"UPDATE ideas SET archived = ?, version = version + 1, updated_at = ? WHERE id = ? RETURNING *",
+	);
+	// Tags, Competitors and Links go with it (ON DELETE CASCADE).
+	const deleteIdea = db.prepare("DELETE FROM ideas WHERE id = ?");
 	const competitorsOf = db.prepare("SELECT name, url, notes FROM competitors WHERE idea_id = ? ORDER BY position");
 	const linksOf = db.prepare("SELECT label, url FROM links WHERE idea_id = ? ORDER BY position");
 	// The lists for one page of Ideas, given their ids as a JSON array.
@@ -411,6 +417,26 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 						: keyBetween(target.position, neighbour(nextPosition, target.position, id));
 				const row = setPosition.get(position, new Date().toISOString(), id) as IdeaRow;
 				return { outcome: "moved", idea: toIdea(row, listsOf(id)) };
+			});
+		},
+		async setArchived(id, archived) {
+			return transaction(() => {
+				const current = get.get(id) as IdeaRow | undefined;
+				if (!current) return null;
+				const row =
+					(current.archived === 1) === archived
+						? current
+						: (setArchived.get(archived ? 1 : 0, new Date().toISOString(), id) as IdeaRow);
+				return toIdea(row, listsOf(id));
+			});
+		},
+		async deleteIdea(id): Promise<DeleteResult> {
+			return transaction((): DeleteResult => {
+				const current = get.get(id) as IdeaRow | undefined;
+				if (!current) return "not_found";
+				if (current.archived !== 1) return "not_archived";
+				deleteIdea.run(id);
+				return "deleted";
 			});
 		},
 		close() {

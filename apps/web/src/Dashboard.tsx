@@ -29,6 +29,12 @@ const PAGE_SIZE = 200;
 
 type FilterKey = "kind" | "status" | "tag" | "source";
 
+/** A message for the Dashboard to show once it opens, e.g. after an Idea is deleted from its page. */
+let pendingNotice: string | null = null;
+export const noticeForDashboard = (message: string) => {
+	pendingNotice = message;
+};
+
 /**
  * The Dashboard's view (filters, search, sort) lives in the URL, so Back, reload and bookmarks keep it.
  * Reading and writing go through the same shared functions as the API, so the two can't drift apart.
@@ -53,7 +59,15 @@ export function Dashboard({ adding, setAdding }: { adding: boolean; setAdding: (
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const latest = useRef(0);
 	const [moveError, setMoveError] = useState<string | null>(null);
+	const [notice] = useState(() => pendingNotice);
+	// How many Ideas are Archived, checked only when the default view is empty, to say where they all went.
+	const [archivedCount, setArchivedCount] = useState(0);
 	const filtered = isFiltered(query);
+	const showingArchived = query.archived !== "false";
+
+	useEffect(() => {
+		pendingNotice = null;
+	}, []);
 
 	const load = useCallback(
 		async (offset = 0) => {
@@ -67,6 +81,10 @@ export function Dashboard({ adding, setAdding }: { adding: boolean; setAdding: (
 					total: res.total,
 				}));
 				setLoadError(null);
+				if (res.total === 0 && query.archived === "false" && !isFiltered(query)) {
+					const archived = await api.listIdeas({ archived: "true", limit: 1 });
+					if (request === latest.current) setArchivedCount(archived.total);
+				}
 			} catch (err) {
 				if (request !== latest.current) return;
 				setLoadError(err instanceof Error ? err.message : "Couldn't load ideas");
@@ -136,7 +154,14 @@ export function Dashboard({ adding, setAdding }: { adding: boolean; setAdding: (
 					onCancel={() => setAdding(false)}
 				/>
 			)}
-			{(page === null || page.total > 0 || filtered) && <Toolbar query={query} setQuery={setQuery} />}
+			{notice && (
+				<p role="status" className={styles.success}>
+					{notice}
+				</p>
+			)}
+			{(page === null || page.total > 0 || filtered || showingArchived) && (
+				<Toolbar query={query} setQuery={setQuery} />
+			)}
 			{filtered && <ActiveFilters query={query} setQuery={setQuery} total={page?.total} onClear={clearFilters} />}
 			{loadError && (
 				<p role="alert" className={styles.notice}>
@@ -144,12 +169,25 @@ export function Dashboard({ adding, setAdding }: { adding: boolean; setAdding: (
 				</p>
 			)}
 
-			{page?.total === 0 && !filtered && !adding && (
+			{page?.total === 0 && !filtered && !showingArchived && archivedCount > 0 && !adding && (
+				<div className={styles.empty}>
+					<p>Every idea is archived ({archivedCount}). Restore one to bring it back, or add a new idea.</p>
+					<button type="button" className="button" onClick={() => setQuery({ archived: "all" })}>
+						Show archived
+					</button>
+				</div>
+			)}
+			{page?.total === 0 && !filtered && !showingArchived && archivedCount === 0 && !adding && (
 				<div className={styles.empty}>
 					<p>No ideas yet. Capture the first one: a title, a line about it and its kind are enough.</p>
 					<button type="button" className="button" data-variant="primary" onClick={() => setAdding(true)}>
 						Add idea
 					</button>
+				</div>
+			)}
+			{page?.total === 0 && !filtered && showingArchived && (
+				<div className={styles.empty}>
+					<p>{query.archived === "true" ? "No archived ideas." : "No ideas yet."}</p>
 				</div>
 			)}
 			{page?.total === 0 && filtered && (
@@ -233,6 +271,14 @@ function Toolbar({ query, setQuery }: { query: IdeaQuery; setQuery: (changes: Pa
 					}
 					loading={sources === null}
 				/>
+				<label className={styles.toggle}>
+					<input
+						type="checkbox"
+						checked={query.archived !== "false"}
+						onChange={(e) => setQuery({ archived: e.target.checked ? "all" : "false" })}
+					/>
+					Show archived
+				</label>
 			</div>
 			<div className={styles.sort}>
 				<label htmlFor="dashboard-sort" className={styles.sortLabel}>

@@ -11,7 +11,7 @@ describe("readIdeaQuery", () => {
 
 	it("reads repeated filters, search, sort and paging", () => {
 		const { query, errors } = read(
-			"kind=tool&kind=product&status=raw&tag=rust&tag=cli&source=agent&q=grep&sort=title&order=desc&limit=10&offset=20",
+			"kind=tool&kind=product&status=raw&tag=rust&tag=cli&source=agent&q=grep&archived=all&sort=title&order=desc&limit=10&offset=20",
 		);
 		expect(errors).toEqual([]);
 		expect(query).toEqual({
@@ -20,6 +20,7 @@ describe("readIdeaQuery", () => {
 			tag: ["rust", "cli"],
 			source: ["agent"],
 			q: "grep",
+			archived: "all",
 			sort: "title",
 			order: "desc",
 			limit: 10,
@@ -82,11 +83,22 @@ describe("readIdeaQuery", () => {
 	});
 
 	it("rejects unknown parameters once each, and repeats of single-value ones", () => {
-		expect(read("tags=rust&tags=cli&archived=true&q=a&q=b").errors).toEqual([
+		expect(read("tags=rust&tags=cli&archive=true&q=a&q=b&archived=all&archived=true").errors).toEqual([
 			{ field: "tags", message: "Unknown parameter" },
-			{ field: "archived", message: "Unknown parameter" },
+			{ field: "archive", message: "Unknown parameter" },
 			{ field: "q", message: "Give at most one value" },
+			{ field: "archived", message: "Give at most one value" },
 		]);
+	});
+
+	it("reads which Archived Ideas to show, hiding them by default", () => {
+		expect(read("").query.archived).toBe("false");
+		expect(read("archived=all").query.archived).toBe("all");
+		expect(read("archived=true").query.archived).toBe("true");
+		expect(read("archived=yes")).toMatchObject({
+			query: { archived: "false" },
+			errors: [{ field: "archived", message: "Must be one of false, true, all" }],
+		});
 	});
 });
 
@@ -95,6 +107,8 @@ describe("writeIdeaQuery", () => {
 		expect(write({})).toBe("");
 		expect(write(DEFAULT_QUERY)).toBe("");
 		expect(write({ sort: "created", order: "desc" })).toBe("sort=created");
+		expect(write({ archived: "false" })).toBe("");
+		expect(write({ archived: "all" })).toBe("archived=all");
 	});
 
 	it("writes only what differs from the defaults", () => {

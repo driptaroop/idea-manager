@@ -21,6 +21,10 @@ export const DEFAULT_ORDER: Record<Sort, Order> = {
 
 export const PAGE = { defaultLimit: 50, maxLimit: 200 } as const;
 
+/** Which Ideas a list shows: not Archived (the default), only Archived, or both. */
+export const ARCHIVED_VIEWS = ["false", "true", "all"] as const;
+export type ArchivedView = (typeof ARCHIVED_VIEWS)[number];
+
 export type IdeaFilters = {
 	kind: Kind[];
 	status: Status[];
@@ -30,6 +34,7 @@ export type IdeaFilters = {
 };
 
 export type IdeaQuery = IdeaFilters & {
+	archived: ArchivedView;
 	sort: Sort;
 	order: Order;
 	limit: number;
@@ -42,13 +47,14 @@ export const DEFAULT_QUERY: IdeaQuery = {
 	tag: [],
 	source: [],
 	q: "",
+	archived: "false",
 	sort: "priority",
 	order: "asc",
 	limit: PAGE.defaultLimit,
 	offset: 0,
 };
 
-const PARAMS = ["kind", "status", "tag", "source", "q", "sort", "order", "limit", "offset"] as const;
+const PARAMS = ["kind", "status", "tag", "source", "q", "archived", "sort", "order", "limit", "offset"] as const;
 const LIST_PARAMS = ["kind", "status", "tag", "source"] as const;
 
 const unique = <T>(values: T[]) => [...new Set(values)];
@@ -64,7 +70,7 @@ export function readIdeaQuery(params: URLSearchParams): { query: IdeaQuery; erro
 	for (const key of unique([...params.keys()])) {
 		if (!(PARAMS as readonly string[]).includes(key)) errors.push({ field: key, message: "Unknown parameter" });
 	}
-	for (const key of ["q", "sort", "order", "limit", "offset"] as const) {
+	for (const key of ["q", "archived", "sort", "order", "limit", "offset"] as const) {
 		if (params.getAll(key).length > 1) errors.push({ field: key, message: "Give at most one value" });
 	}
 
@@ -89,6 +95,9 @@ export function readIdeaQuery(params: URLSearchParams): { query: IdeaQuery; erro
 	for (const key of LIST_PARAMS) query[key] = unique(query[key] as string[]) as never;
 
 	query.q = (params.get("q") ?? "").trim();
+
+	const archived = params.get("archived");
+	if (archived !== null && oneOf("archived", ARCHIVED_VIEWS, archived)) query.archived = archived;
 
 	const sort = params.get("sort");
 	if (sort !== null && oneOf("sort", SORTS, sort)) query.sort = sort;
@@ -123,6 +132,7 @@ export function writeIdeaQuery(query: Partial<IdeaQuery>): URLSearchParams {
 	const params = new URLSearchParams();
 	for (const key of LIST_PARAMS) for (const v of unique(q[key] as string[])) params.append(key, v);
 	if (q.q.trim()) params.set("q", q.q.trim());
+	if (q.archived !== DEFAULT_QUERY.archived) params.set("archived", q.archived);
 	if (q.sort !== DEFAULT_QUERY.sort) params.set("sort", q.sort);
 	if (q.order !== DEFAULT_ORDER[q.sort]) params.set("order", q.order);
 	if (q.limit !== DEFAULT_QUERY.limit) params.set("limit", String(q.limit));
@@ -130,6 +140,6 @@ export function writeIdeaQuery(query: Partial<IdeaQuery>): URLSearchParams {
 	return params;
 }
 
-/** True when any filter or search narrows the list (sort and paging don't). */
+/** True when any filter or search narrows the list (sort, paging and which Archived Ideas show don't). */
 export const isFiltered = (f: IdeaFilters) =>
 	f.kind.length + f.status.length + f.tag.length + f.source.length > 0 || f.q !== "";

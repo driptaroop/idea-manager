@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { Idea, IdeaCreate, IdeaList, IdeaMove, IdeaUpdate, KINDS, ProblemDetails, STATUSES } from "./idea.ts";
-import { PAGE, SORTS } from "./query.ts";
+import { ARCHIVED_VIEWS, PAGE, SORTS } from "./query.ts";
 import { SourceList, TagList } from "./tags.ts";
 
 const schema = (s: z.ZodType, io: "input" | "output" = "output") => {
@@ -61,6 +61,11 @@ export function buildOpenApi(version: string) {
 						queryParam("q", "Case-insensitive text search over title, Short description and Pitch.", {
 							type: "string",
 						}),
+						queryParam(
+							"archived",
+							"Which Ideas to list: `false` leaves out Archived Ideas, `true` lists only them, `all` lists both.",
+							{ type: "string", enum: [...ARCHIVED_VIEWS], default: "false" },
+						),
 						queryParam("sort", "What to sort by. Status sorts in lifecycle order (Raw first).", {
 							type: "string",
 							enum: [...SORTS],
@@ -123,6 +128,40 @@ export function buildOpenApi(version: string) {
 						"409": problem("The Idea changed since `version`; `currentVersion` says what it is now"),
 						"422": problem("The body failed validation; `errors` lists each field"),
 					},
+				},
+				delete: {
+					operationId: "deleteIdea",
+					summary: "Permanently delete an Archived Idea",
+					description:
+						"Deletes the Idea with its Tags, Competitors and Links. This can't be undone. Only an Archived " +
+						"Idea can be deleted: archive it first.",
+					responses: {
+						"204": { description: "The Idea is gone" },
+						"404": problem("No Idea has this id"),
+						"409": problem("The Idea isn't Archived"),
+					},
+				},
+			},
+			"/ideas/{id}/archive": {
+				parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+				post: {
+					operationId: "archiveIdea",
+					summary: "Archive an Idea",
+					description:
+						"Hides the Idea from the default list. Its Status and place in the Priority order stay as they " +
+						"were. Bumps `version` and `updatedAt`; archiving an Archived Idea changes nothing.",
+					responses: { "200": json("Idea", "The Archived Idea"), "404": problem("No Idea has this id") },
+				},
+			},
+			"/ideas/{id}/restore": {
+				parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+				post: {
+					operationId: "restoreIdea",
+					summary: "Restore an Archived Idea",
+					description:
+						"Lists the Idea again, with the Status and place in the Priority order it had. Bumps `version` " +
+						"and `updatedAt`; restoring an Idea that isn't Archived changes nothing.",
+					responses: { "200": json("Idea", "The restored Idea"), "404": problem("No Idea has this id") },
 				},
 			},
 			"/ideas/{id}/move": {

@@ -208,6 +208,7 @@ describe("OpenAPI", () => {
 			"tag",
 			"source",
 			"q",
+			"archived",
 			"sort",
 			"order",
 			"limit",

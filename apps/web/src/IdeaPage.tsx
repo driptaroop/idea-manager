@@ -1,8 +1,9 @@
 import { type Idea, STATUSES, type Status } from "@idea-manager/shared";
 import { ArrowLeft, Check } from "lucide-react";
-import { DropdownMenu } from "radix-ui";
-import { useCallback, useEffect, useState } from "react";
+import { AlertDialog, DropdownMenu } from "radix-ui";
+import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "./api.ts";
+import { noticeForDashboard } from "./Dashboard.tsx";
 import { IdeaForm } from "./IdeaForm.tsx";
 import styles from "./IdeaPage.module.css";
 import {
@@ -17,7 +18,7 @@ import {
 } from "./labels.ts";
 import { Markdown } from "./Markdown.tsx";
 import menu from "./Menu.module.css";
-import { linkClick } from "./router.ts";
+import { linkClick, navigate } from "./router.ts";
 import { StatusStamp } from "./StatusStamp.tsx";
 import { Tags } from "./Tags.tsx";
 
@@ -29,6 +30,8 @@ export function IdeaPage({ id }: { id: string }) {
 	const [editing, setEditing] = useState<Editing>(null);
 	const [statusNote, setStatusNote] = useState<string | null>(null);
 	const [stampLanded, setStampLanded] = useState(false);
+	const [notice, setNotice] = useState<string | null>(null);
+	const [busy, setBusy] = useState(false);
 
 	const load = useCallback(async () => {
 		try {
@@ -69,6 +72,24 @@ export function IdeaPage({ id }: { id: string }) {
 			} else {
 				setStatusNote(err instanceof Error ? err.message : "Couldn't change the Status");
 			}
+		}
+	}
+
+	/** Archive or restore. Neither needs a version: they change nothing an edit could lose. */
+	async function setArchived(archived: boolean) {
+		if (!idea) return;
+		setStatusNote(null);
+		setNotice(null);
+		setBusy(true);
+		try {
+			setIdea(archived ? await api.archiveIdea(idea.id) : await api.restoreIdea(idea.id));
+			setNotice(archived ? `Archived “${idea.title}”.` : `Restored “${idea.title}”.`);
+		} catch (err) {
+			setStatusNote(
+				`Couldn't ${archived ? "archive" : "restore"} this idea: ${err instanceof Error ? err.message : "the server refused"}`,
+			);
+		} finally {
+			setBusy(false);
 		}
 	}
 
@@ -119,7 +140,20 @@ export function IdeaPage({ id }: { id: string }) {
 	return (
 		<>
 			{back}
-			<article className={styles.card} aria-labelledby="idea-title">
+			<article className={styles.card} aria-labelledby="idea-title" data-archived={idea.archived || undefined}>
+				{idea.archived && (
+					<div className={styles.archivedBar}>
+						<p>
+							<strong>Archived.</strong> It's hidden from the Dashboard, with its Status and place kept.
+						</p>
+						<div className={styles.actions}>
+							<button type="button" className="button" disabled={busy} onClick={() => void setArchived(false)}>
+								Restore
+							</button>
+							<DeleteButton idea={idea} onRefused={() => void load()} />
+						</div>
+					</div>
+				)}
 				<header className={styles.head}>
 					<span className={styles.kind}>
 						<span className="visually-hidden">Kind: </span>
@@ -171,14 +205,26 @@ export function IdeaPage({ id }: { id: string }) {
 								</dd>
 							</div>
 						</dl>
-						<button type="button" className={`button ${styles.edit}`} onClick={() => setEditing({})}>
-							Edit
-						</button>
+						<div className={styles.actions}>
+							<button type="button" className="button" onClick={() => setEditing({})}>
+								Edit
+							</button>
+							{!idea.archived && (
+								<button type="button" className="button" disabled={busy} onClick={() => void setArchived(true)}>
+									Archive
+								</button>
+							)}
+						</div>
 					</div>
 				</header>
 				{statusNote && (
 					<p role="status" className={styles.note}>
 						{statusNote}
+					</p>
+				)}
+				{notice && (
+					<p role="status" className={styles.success}>
+						{notice}
 					</p>
 				)}
 
@@ -209,6 +255,65 @@ export function IdeaPage({ id }: { id: string }) {
 				</dl>
 			</article>
 		</>
+	);
+}
+
+/** Asks before deleting an Archived Idea for good, then goes to the Dashboard and says it's gone. */
+function DeleteButton({ idea, onRefused }: { idea: Idea; onRefused: () => void }) {
+	const [error, setError] = useState<string | null>(null);
+	const [deleting, setDeleting] = useState(false);
+	const [refused, setRefused] = useState(false);
+
+	async function remove(event: MouseEvent) {
+		event.preventDefault(); // keep the dialog open until the server answers
+		setDeleting(true);
+		setError(null);
+		try {
+			await api.deleteIdea(idea.id);
+			noticeForDashboard(`Deleted “${idea.title}”.`);
+			navigate("/");
+		} catch (err) {
+			setDeleting(false);
+			setError(err instanceof Error ? err.message : "Couldn't delete this idea");
+			// Restored somewhere else in the meantime: show it as it is now once the dialog closes.
+			if (err instanceof ApiError && err.problem.status === 409) setRefused(true);
+		}
+	}
+
+	return (
+		<AlertDialog.Root
+			onOpenChange={(open) => {
+				if (open) return;
+				setError(null);
+				if (refused) onRefused();
+			}}
+		>
+			<AlertDialog.Trigger className={`button ${styles.danger}`}>Delete permanently</AlertDialog.Trigger>
+			<AlertDialog.Portal>
+				<AlertDialog.Overlay className={styles.overlay} />
+				<AlertDialog.Content className={styles.dialog}>
+					<AlertDialog.Title className={styles.dialogTitle}>Delete “{idea.title}” permanently?</AlertDialog.Title>
+					<AlertDialog.Description className={styles.dialogText}>
+						This deletes the idea with its details, tags, competitors and links. It can't be undone.
+					</AlertDialog.Description>
+					{error && (
+						<p role="alert" className={styles.dialogError}>
+							{error}
+						</p>
+					)}
+					<div className={styles.dialogActions}>
+						<AlertDialog.Cancel className="button">Cancel</AlertDialog.Cancel>
+						<AlertDialog.Action
+							className={`button ${styles.dangerSolid}`}
+							disabled={deleting}
+							onClick={(e) => void remove(e)}
+						>
+							{deleting ? "Deleting…" : "Delete permanently"}
+						</AlertDialog.Action>
+					</div>
+				</AlertDialog.Content>
+			</AlertDialog.Portal>
+		</AlertDialog.Root>
 	);
 }
 

@@ -88,6 +88,29 @@ export function createApp({ storage, log, webDir }: AppDeps) {
 		}
 	});
 
+	for (const [action, archived] of [
+		["archive", true],
+		["restore", false],
+	] as const) {
+		api.post(`/ideas/:id/${action}`, async (c) => {
+			const idea = await storage.setArchived(c.req.param("id"), archived);
+			return idea ? c.json(idea) : problem(404, "Idea not found");
+		});
+	}
+
+	api.delete("/ideas/:id", async (c) => {
+		switch (await storage.deleteIdea(c.req.param("id"))) {
+			case "deleted":
+				return c.body(null, 204);
+			case "not_found":
+				return problem(404, "Idea not found");
+			case "not_archived":
+				return problem(409, "Idea isn't archived", {
+					detail: "Only an Archived Idea can be deleted. Archive it first, then delete it.",
+				});
+		}
+	});
+
 	api.post("/ideas/:id/move", async (c) => {
 		const body = await readJson(c);
 		if (body instanceof Response) return body;

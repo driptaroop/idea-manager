@@ -121,6 +121,25 @@
 	white-space: nowrap;
 }
 
+/* An Archived card is filed away: greyed text and a plain label, so Status keeps the only colour. */
+.row[data-archived] .title,
+.row[data-archived] .description {
+	color: var(--muted);
+}
+
+.row[data-archived] .title {
+	font-weight: 500;
+}
+
+.archived {
+	padding: 0 var(--space-2);
+	border: 1px dashed var(--muted);
+	border-radius: var(--radius-control);
+	color: var(--muted);
+	font-size: var(--text-sm);
+	line-height: 1.6;
+}
+
 /*
  * The card being moved lifts off the index; the others slide to make room (dnd-kit, off under reduced motion).
  * dnd-kit leaves an invisible copy in the old spot, which mustn't lift too.
