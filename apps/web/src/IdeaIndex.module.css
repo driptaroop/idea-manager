@@ -15,13 +15,39 @@
 }
 
 .row {
+	position: relative;
 	display: grid;
 	grid-template-columns: var(--margin) minmax(0, 1fr) auto;
 	align-items: baseline;
 }
 
+.row:hover {
+	background: color-mix(in srgb, var(--drawer) 45%, transparent);
+}
+
+/* The title link covers the whole row, so any part of it opens the Idea. */
+.link {
+	color: inherit;
+	text-decoration: none;
+}
+
+.link::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+}
+
+.link:focus-visible {
+	outline: none;
+}
+
 .row + .row {
 	border-top: 1px solid var(--rule);
+}
+
+.row:has(.link:focus-visible) {
+	outline: 2px solid var(--accent);
+	outline-offset: -2px;
 }
 
 .kind {

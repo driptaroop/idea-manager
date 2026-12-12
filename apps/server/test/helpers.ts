@@ -15,6 +15,7 @@ export type TestServer = RunningServer & {
 	dataDir: string;
 	get: (path: string) => Promise<Response>;
 	post: (path: string, body: unknown) => Promise<Response>;
+	patch: (path: string, body: unknown) => Promise<Response>;
 	stop: () => Promise<void>;
 };
 
@@ -32,15 +33,19 @@ export async function startTestServer(
 		...server,
 		dataDir: dir.path,
 		get: (path) => fetch(`${server.url}${path}`),
-		post: (path, body) =>
-			fetch(`${server.url}${path}`, {
-				method: "POST",
-				headers: { "content-type": "application/json" },
-				body: typeof body === "string" ? body : JSON.stringify(body),
-			}),
+		post: (path, body) => send(server.url, "POST", path, body),
+		patch: (path, body) => send(server.url, "PATCH", path, body),
 		stop: async () => {
 			await server.close();
 			dir.remove();
 		},
 	};
+}
+
+function send(base: string, method: string, path: string, body: unknown) {
+	return fetch(`${base}${path}`, {
+		method,
+		headers: { "content-type": "application/json" },
+		body: typeof body === "string" ? body : JSON.stringify(body),
+	});
 }

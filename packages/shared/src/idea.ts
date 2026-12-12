@@ -7,13 +7,21 @@ const required = (expected: string) => (issue: { input?: unknown }) =>
 	issue.input === undefined ? "Required" : `Must be ${expected}`;
 
 export const Kind = z.enum(KINDS, { error: required(`one of ${KINDS.join(", ")}`) });
-export const Status = z.enum(STATUSES);
+export const Status = z.enum(STATUSES, { error: required(`one of ${STATUSES.join(", ")}`) });
 
 export const LIMITS = {
 	title: 120,
 	shortDescription: 280,
 	source: 100,
+	longField: 20_000,
 } as const;
+
+/** The optional markdown details, in the order the Idea page shows them. */
+export const LONG_FIELDS = ["pitch", "targetAudience", "gap", "risks", "whyBuild", "whyNotBuild", "usp"] as const;
+export type LongField = (typeof LONG_FIELDS)[number];
+
+/** Fields only the server sets; an update that tries to change one is rejected by name. */
+export const READ_ONLY_FIELDS = ["id", "source", "archived", "createdAt", "updatedAt"] as const;
 
 const text = (max: number) =>
 	z
@@ -22,12 +30,34 @@ const text = (max: number) =>
 		.min(1, "Required")
 		.max(max, `Must be at most ${max} characters`);
 
+/** Optional markdown. Blank (or whitespace-only) is stored as null, meaning "not filled in yet". */
+const longText = z
+	.string({ error: required("text") })
+	.trim()
+	.max(LIMITS.longField, `Must be at most ${LIMITS.longField} characters`)
+	.transform((v) => (v === "" ? null : v))
+	.nullable()
+	.optional();
+
+const longFields = Object.fromEntries(LONG_FIELDS.map((f) => [f, longText])) as Record<LongField, typeof longText>;
+
 /** Body of POST /ideas. Strict, so a misspelt field is reported instead of silently dropped. */
 export const IdeaCreate = z.strictObject({
 	title: text(LIMITS.title),
 	shortDescription: text(LIMITS.shortDescription),
 	kind: Kind,
 	source: text(LIMITS.source).optional(),
+	...longFields,
+});
+
+/** Body of PATCH /ideas/:id: any editable fields, plus the version the client last saw. */
+export const IdeaUpdate = z.strictObject({
+	version: z.int({ error: required("a whole number") }).min(1, "Must be at least 1"),
+	title: text(LIMITS.title).optional(),
+	shortDescription: text(LIMITS.shortDescription).optional(),
+	kind: Kind.optional(),
+	status: Status.optional(),
+	...longFields,
 });
 
 export const Idea = z.object({
@@ -37,6 +67,10 @@ export const Idea = z.object({
 	kind: Kind,
 	status: Status,
 	source: z.string(),
+	...(Object.fromEntries(LONG_FIELDS.map((f) => [f, z.string().nullable()])) as Record<
+		LongField,
+		z.ZodNullable<z.ZodString>
+	>),
 	archived: z.boolean(),
 	version: z.int().min(1),
 	createdAt: z.iso.datetime(),
@@ -54,12 +88,16 @@ export const ProblemDetails = z.object({
 	status: z.int(),
 	detail: z.string().optional(),
 	errors: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
+	/** On 409 Conflict: the Idea's version now, so the client knows how far behind it is. */
+	currentVersion: z.int().optional(),
 });
 
 export type Kind = z.infer<typeof Kind>;
 export type Status = z.infer<typeof Status>;
 export type IdeaCreate = z.infer<typeof IdeaCreate>;
 export type IdeaCreateInput = z.input<typeof IdeaCreate>;
+export type IdeaUpdate = z.infer<typeof IdeaUpdate>;
+export type IdeaUpdateInput = z.input<typeof IdeaUpdate>;
 export type Idea = z.infer<typeof Idea>;
 export type IdeaList = z.infer<typeof IdeaList>;
 export type ProblemDetails = z.infer<typeof ProblemDetails>;
@@ -74,4 +112,25 @@ export function toFieldErrors(error: z.ZodError): FieldError[] {
 		}
 		return [{ field: at || "(body)", message: issue.message }];
 	});
+}
+
+/** Validates a PATCH body; read-only fields get "Can't be changed" rather than "Unknown field". */
+export function parseIdeaUpdate(
+	body: unknown,
+): { success: true; data: IdeaUpdate } | { success: false; errors: FieldError[] } {
+	const readOnly: FieldError[] = [];
+	let rest = body;
+	if (body && typeof body === "object" && !Array.isArray(body)) {
+		const copy: Record<string, unknown> = { ...body };
+		for (const field of READ_ONLY_FIELDS) {
+			if (field in copy) {
+				readOnly.push({ field, message: "Can't be changed" });
+				delete copy[field];
+			}
+		}
+		rest = copy;
+	}
+	const parsed = IdeaUpdate.safeParse(rest);
+	const errors = [...readOnly, ...(parsed.success ? [] : toFieldErrors(parsed.error))];
+	return parsed.success && errors.length === 0 ? { success: true, data: parsed.data } : { success: false, errors };
 }

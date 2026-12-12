@@ -2,6 +2,7 @@ import { Check, Menu } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useState } from "react";
 import styles from "./Header.module.css";
+import { linkClick } from "./router.ts";
 import { getTheme, setTheme, THEMES, type Theme } from "./theme.ts";
 
 const THEME_LABELS: Record<Theme, string> = { system: "Match system", light: "Light", dark: "Dark" };
@@ -13,7 +14,9 @@ export function Header({ onAddIdea }: Props) {
 
 	return (
 		<header className={styles.header}>
-			<h1 className={styles.name}>Idea Manager</h1>
+			<a href="/" className={styles.name} onClick={linkClick("/")}>
+				Idea Manager
+			</a>
 			<div className={styles.actions}>
 				{onAddIdea && (
 					<button type="button" className="button" data-variant="primary" onClick={onAddIdea}>

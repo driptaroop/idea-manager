@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Idea, IdeaCreate, IdeaList, ProblemDetails } from "./idea.ts";
+import { Idea, IdeaCreate, IdeaList, IdeaUpdate, ProblemDetails } from "./idea.ts";
 
 const schema = (s: z.ZodType, io: "input" | "output" = "output") => {
 	const { $schema: _, ...rest } = z.toJSONSchema(s, { io, unrepresentable: "any" });
@@ -47,6 +47,33 @@ export function buildOpenApi(version: string) {
 					},
 				},
 			},
+			"/ideas/{id}": {
+				parameters: [{ name: "id", in: "path", required: true, schema: { type: "string", format: "uuid" } }],
+				get: {
+					operationId: "getIdea",
+					summary: "Get one Idea",
+					responses: { "200": json("Idea", "The Idea"), "404": problem("No Idea has this id") },
+				},
+				patch: {
+					operationId: "updateIdea",
+					summary: "Change some of an Idea's fields",
+					description:
+						"Send only the fields to change, plus the `version` you last read. If the Idea has changed since, " +
+						"the update is rejected with 409 and `currentVersion`; fetch it again and reapply. " +
+						"Blank long fields are stored as null. `id`, `source`, `archived` and timestamps can't be changed here.",
+					requestBody: {
+						required: true,
+						content: { "application/json": { schema: { $ref: "#/components/schemas/IdeaUpdate" } } },
+					},
+					responses: {
+						"200": json("Idea", "The updated Idea, with its new version"),
+						"400": problem("The body isn't valid JSON"),
+						"404": problem("No Idea has this id"),
+						"409": problem("The Idea changed since `version`; `currentVersion` says what it is now"),
+						"422": problem("The body failed validation; `errors` lists each field"),
+					},
+				},
+			},
 			"/health": {
 				get: {
 					operationId: "health",
@@ -66,6 +93,7 @@ export function buildOpenApi(version: string) {
 			schemas: {
 				Idea: schema(Idea),
 				IdeaCreate: schema(IdeaCreate, "input"),
+				IdeaUpdate: schema(IdeaUpdate, "input"),
 				IdeaList: schema(IdeaList),
 				ProblemDetails: schema(ProblemDetails),
 			},

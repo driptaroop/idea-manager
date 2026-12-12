@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { buildOpenApi, IdeaCreate, toFieldErrors } from "@idea-manager/shared";
+import { buildOpenApi, IdeaCreate, parseIdeaUpdate, toFieldErrors } from "@idea-manager/shared";
+import type { Context } from "hono";
 import { Hono } from "hono";
 import type { Logger } from "./log.ts";
 import { problem } from "./problem.ts";
@@ -40,17 +41,37 @@ export function createApp({ storage, log, webDir }: AppDeps) {
 	api.get("/ideas", async (c) => c.json(await storage.listIdeas()));
 
 	api.post("/ideas", async (c) => {
-		let body: unknown;
-		try {
-			body = await c.req.json();
-		} catch {
-			return problem(400, "Body is not valid JSON");
-		}
+		const body = await readJson(c);
+		if (body instanceof Response) return body;
 		const parsed = IdeaCreate.safeParse(body);
 		if (!parsed.success) {
 			return problem(422, "Validation failed", { errors: toFieldErrors(parsed.error) });
 		}
 		return c.json(await storage.createIdea(parsed.data), 201);
+	});
+
+	api.get("/ideas/:id", async (c) => {
+		const idea = await storage.getIdea(c.req.param("id"));
+		return idea ? c.json(idea) : problem(404, "Idea not found");
+	});
+
+	api.patch("/ideas/:id", async (c) => {
+		const body = await readJson(c);
+		if (body instanceof Response) return body;
+		const parsed = parseIdeaUpdate(body);
+		if (!parsed.success) return problem(422, "Validation failed", { errors: parsed.errors });
+		const result = await storage.updateIdea(c.req.param("id"), parsed.data);
+		switch (result.outcome) {
+			case "updated":
+				return c.json(result.idea);
+			case "not_found":
+				return problem(404, "Idea not found");
+			case "conflict":
+				return problem(409, "Idea changed since you read it", {
+					detail: `You sent version ${parsed.data.version}, but the Idea is now at version ${result.currentVersion}. Fetch it again and reapply your changes.`,
+					currentVersion: result.currentVersion,
+				});
+		}
 	});
 
 	api.notFound(() => problem(404, "Not found"));
@@ -69,4 +90,13 @@ export function createApp({ storage, log, webDir }: AppDeps) {
 	});
 
 	return app;
+}
+
+/** The JSON body, or a 400 Problem Details response when it isn't JSON. */
+async function readJson(c: Context): Promise<unknown> {
+	try {
+		return await c.req.json();
+	} catch {
+		return problem(400, "Body is not valid JSON");
+	}
 }

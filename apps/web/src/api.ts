@@ -1,4 +1,11 @@
-import type { FieldError, Idea, IdeaCreateInput, IdeaList, ProblemDetails } from "@idea-manager/shared";
+import type {
+	FieldError,
+	Idea,
+	IdeaCreateInput,
+	IdeaList,
+	IdeaUpdateInput,
+	ProblemDetails,
+} from "@idea-manager/shared";
 
 /** A failed API call, carrying the server's Problem Details. */
 export class ApiError extends Error {
@@ -34,4 +41,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export const api = {
 	listIdeas: () => request<IdeaList>("/ideas"),
 	createIdea: (input: IdeaCreateInput) => request<Idea>("/ideas", { method: "POST", body: JSON.stringify(input) }),
+	getIdea: (id: string) => request<Idea>(`/ideas/${encodeURIComponent(id)}`),
+	updateIdea: (id: string, changes: IdeaUpdateInput) =>
+		request<Idea>(`/ideas/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(changes) }),
 };

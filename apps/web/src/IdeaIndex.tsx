@@ -1,6 +1,7 @@
 import type { Idea } from "@idea-manager/shared";
 import styles from "./IdeaIndex.module.css";
 import { formatDate, KIND_LABELS } from "./labels.ts";
+import { ideaPath, linkClick } from "./router.ts";
 import { StatusStamp } from "./StatusStamp.tsx";
 
 /** The Dashboard's ruled card index: one Idea per row, Kind in the margin column. */
@@ -14,7 +15,11 @@ export function IdeaIndex({ ideas }: { ideas: Idea[] }) {
 						{KIND_LABELS[idea.kind]}
 					</span>
 					<div className={styles.body}>
-						<h2 className={styles.title}>{idea.title}</h2>
+						<h2 className={styles.title}>
+							<a href={ideaPath(idea.id)} className={styles.link} onClick={linkClick(ideaPath(idea.id))}>
+								{idea.title}
+							</a>
+						</h2>
 						<p className={styles.description}>{idea.shortDescription}</p>
 					</div>
 					<div className={styles.meta}>

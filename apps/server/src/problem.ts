@@ -4,7 +4,7 @@ import type { FieldError, ProblemDetails } from "@idea-manager/shared";
 export function problem(
 	status: number,
 	title: string,
-	extra: { detail?: string; errors?: FieldError[] } = {},
+	extra: { detail?: string; errors?: FieldError[]; currentVersion?: number } = {},
 ): Response {
 	const body: ProblemDetails = { type: "about:blank", title, status, ...extra };
 	return new Response(JSON.stringify(body), {

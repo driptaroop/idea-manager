@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("add an Idea and see it on the Dashboard", async ({ page }) => {
 	await page.goto("/");
-	await expect(page.getByRole("heading", { name: "Idea Manager" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "Idea Manager" })).toBeVisible();
 
 	await page.getByRole("button", { name: "Add idea" }).click();
 	const form = page.getByRole("form", { name: "Add idea" });

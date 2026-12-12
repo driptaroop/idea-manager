@@ -30,3 +30,19 @@
 .stamp[data-status="rejected"] {
 	--stamp: var(--status-rejected);
 }
+
+/* Answers the user's action (ADR 0004): the new stamp is pressed down once. */
+.stamp[data-land] {
+	animation: press 150ms ease-out;
+}
+
+@keyframes press {
+	from {
+		transform: rotate(-5deg) scale(1.35);
+		opacity: 0.2;
+	}
+	to {
+		transform: rotate(-2deg) scale(1);
+		opacity: 1;
+	}
+}

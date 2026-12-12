@@ -2,47 +2,60 @@ import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { describe, expect, it } from "vitest";
-import { DB_FILE, openSqliteStorage } from "../src/storage/sqlite.ts";
+import { DB_FILE, MIGRATIONS, openSqliteStorage } from "../src/storage/sqlite.ts";
 import { silentLog, startTestServer, tempDir } from "./helpers.ts";
 
 const idea = { title: "t", shortDescription: "d", kind: "tool" } as const;
-const m1 =
-	"CREATE TABLE ideas (id TEXT PRIMARY KEY, title TEXT NOT NULL, short_description TEXT NOT NULL, kind TEXT NOT NULL, status TEXT NOT NULL, source TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0, version INTEGER NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)";
-const m2 = "CREATE TABLE extra (x TEXT)";
+
+/** A database as an older release left it: the first `version` migrations applied, plus one Idea. */
+function oldDatabase(dir: string, version: number) {
+	const db = new DatabaseSync(join(dir, DB_FILE));
+	for (const m of MIGRATIONS.slice(0, version)) db.exec(m);
+	db.exec(`PRAGMA user_version = ${version}`);
+	db.prepare(
+		`INSERT INTO ideas (id, title, short_description, kind, status, source, archived, version, created_at, updated_at)
+		 VALUES ('01a26b20-dd2a-7570-905e-b60c65bf06ba', 'old', 'd', 'tool', 'raw', 'manual', 0, 1, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')`,
+	).run();
+	db.close();
+}
 
 describe("migrations", () => {
 	it("doesn't make a backup when creating a brand-new database", async () => {
 		const dir = tempDir();
-		(await openSqliteStorage(dir.path, silentLog, [m1])).close();
+		(await openSqliteStorage(dir.path, silentLog)).close();
 		expect(readdirSync(dir.path).filter((f) => f.includes("pre-migration"))).toEqual([]);
 		dir.remove();
 	});
 
-	it("backs up an existing database before applying pending migrations", async () => {
+	it("backs up an existing database, then upgrades it keeping its Ideas", async () => {
 		const dir = tempDir();
-		const first = await openSqliteStorage(dir.path, silentLog, [m1]);
-		await first.createIdea(idea);
-		first.close();
+		oldDatabase(dir.path, 1);
 
-		(await openSqliteStorage(dir.path, silentLog, [m1, m2])).close();
+		const storage = await openSqliteStorage(dir.path, silentLog);
+		const [upgraded] = (await storage.listIdeas()).items;
+		expect(upgraded).toMatchObject({ title: "old", pitch: null, usp: null });
+		storage.close();
 
 		const backups = readdirSync(dir.path).filter((f) => f.startsWith(`${DB_FILE}.pre-migration-v1-`));
 		expect(backups).toHaveLength(1);
 		const copy = new DatabaseSync(join(dir.path, backups[0] as string), { readOnly: true });
-		expect(copy.prepare("SELECT title FROM ideas").all()).toEqual([{ title: "t" }]);
+		expect(copy.prepare("SELECT title FROM ideas").all()).toEqual([{ title: "old" }]);
 		expect(copy.prepare("PRAGMA user_version").get()).toEqual({ user_version: 1 });
 		copy.close();
 
 		const db = new DatabaseSync(join(dir.path, DB_FILE), { readOnly: true });
-		expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: 2 });
+		expect(db.prepare("PRAGMA user_version").get()).toEqual({ user_version: MIGRATIONS.length });
 		db.close();
 		dir.remove();
 	});
 
 	it("refuses to open a database from a newer version of the app", async () => {
 		const dir = tempDir();
-		(await openSqliteStorage(dir.path, silentLog, [m1, m2])).close();
-		await expect(openSqliteStorage(dir.path, silentLog, [m1])).rejects.toThrow(/newer than this server knows/);
+		oldDatabase(dir.path, MIGRATIONS.length);
+		const db = new DatabaseSync(join(dir.path, DB_FILE));
+		db.exec(`PRAGMA user_version = ${MIGRATIONS.length + 1}`);
+		db.close();
+		await expect(openSqliteStorage(dir.path, silentLog)).rejects.toThrow(/newer than this server knows/);
 		dir.remove();
 	});
 
