@@ -1,0 +1,132 @@
+.body {
+	min-width: 0;
+	padding: var(--space-2) 0 var(--space-3) var(--space-2);
+}
+
+.entries {
+	display: grid;
+	gap: var(--space-2);
+	margin: 0 0 var(--space-2);
+	padding: 0;
+	list-style: none;
+}
+
+/* Each entry is a small index slip: its fields on the left, its controls on the right. */
+.entry {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	gap: var(--space-2);
+	padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+	border: 1px solid var(--rule);
+	border-radius: var(--radius-control);
+}
+
+.fieldset {
+	display: grid;
+	gap: var(--space-1);
+	min-width: 0;
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+.sub {
+	display: grid;
+	grid-template-columns: 5.5rem minmax(0, 1fr);
+	align-items: baseline;
+}
+
+.subLabel {
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+
+.control {
+	min-height: 2.25rem;
+	margin: 0;
+	padding: var(--space-1) var(--space-2);
+}
+
+textarea.control {
+	font-family: var(--font-card);
+	line-height: 1.5;
+}
+
+.error {
+	grid-column: 2;
+	padding: 0 var(--space-2) var(--space-1);
+	color: var(--danger);
+	font-size: var(--text-sm);
+}
+
+.actions {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+}
+
+.icon {
+	display: inline-grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	padding: 0;
+	border: 1px solid transparent;
+	border-radius: var(--radius-control);
+	background: none;
+	color: var(--muted);
+	cursor: pointer;
+}
+
+.icon:hover:not([aria-disabled]) {
+	border-color: var(--rule);
+	color: var(--ink);
+}
+
+.icon[aria-disabled] {
+	opacity: 0.35;
+	cursor: default;
+}
+
+.add {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--space-1);
+	min-height: 2.25rem;
+	padding: 0 var(--space-2);
+	border: 1px dashed var(--rule);
+	border-radius: var(--radius-control);
+	background: none;
+	color: var(--accent);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.add:hover {
+	border-color: var(--accent);
+}
+
+.full {
+	color: var(--muted);
+	font-size: var(--text-sm);
+}
+
+@media (max-width: 40rem) {
+	.sub {
+		grid-template-columns: 1fr;
+	}
+
+	.error {
+		grid-column: 1;
+	}
+
+	.actions {
+		flex-direction: row;
+		grid-column: 1 / -1;
+		justify-content: flex-end;
+	}
+
+	.entry {
+		grid-template-columns: 1fr;
+	}
+}

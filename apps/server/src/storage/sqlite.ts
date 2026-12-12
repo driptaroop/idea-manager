@@ -2,10 +2,12 @@ import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
 import {
+	type Competitor,
 	type Idea,
 	type IdeaCreate,
 	type IdeaUpdate,
 	type Kind,
+	type Link,
 	LONG_FIELDS,
 	type LongField,
 	type Status,
@@ -37,6 +39,21 @@ export const MIGRATIONS: readonly string[] = [
 	ALTER TABLE ideas ADD COLUMN why_build TEXT;
 	ALTER TABLE ideas ADD COLUMN why_not_build TEXT;
 	ALTER TABLE ideas ADD COLUMN usp TEXT;`,
+	`CREATE TABLE competitors (
+		idea_id TEXT NOT NULL REFERENCES ideas (id) ON DELETE CASCADE,
+		position INTEGER NOT NULL,
+		name TEXT NOT NULL,
+		url TEXT,
+		notes TEXT,
+		PRIMARY KEY (idea_id, position)
+	) STRICT;
+	CREATE TABLE links (
+		idea_id TEXT NOT NULL REFERENCES ideas (id) ON DELETE CASCADE,
+		position INTEGER NOT NULL,
+		label TEXT NOT NULL,
+		url TEXT NOT NULL,
+		PRIMARY KEY (idea_id, position)
+	) STRICT;`,
 ];
 
 /** Idea field → column, for every field an update may change. Also the allowlist for building SET clauses. */
@@ -52,7 +69,7 @@ const COLUMNS = {
 	whyBuild: "why_build",
 	whyNotBuild: "why_not_build",
 	usp: "usp",
-} as const satisfies Record<Exclude<keyof IdeaUpdate, "version">, string>;
+} as const satisfies Record<Exclude<keyof IdeaUpdate, "version" | "competitors" | "links">, string>;
 
 type IdeaRow = {
 	id: string;
@@ -67,7 +84,9 @@ type IdeaRow = {
 	updated_at: string;
 } & Record<(typeof COLUMNS)[LongField], string | null>;
 
-const toIdea = (r: IdeaRow): Idea => ({
+type Lists = { competitors: Competitor[]; links: Link[] };
+
+const toIdea = (r: IdeaRow, lists: Lists): Idea => ({
 	id: r.id,
 	title: r.title,
 	shortDescription: r.short_description,
@@ -75,6 +94,8 @@ const toIdea = (r: IdeaRow): Idea => ({
 	status: r.status as Status,
 	source: r.source,
 	...(Object.fromEntries(LONG_FIELDS.map((f) => [f, r[COLUMNS[f]]])) as Record<LongField, string | null>),
+	competitors: lists.competitors,
+	links: lists.links,
 	archived: r.archived === 1,
 	version: r.version,
 	createdAt: r.created_at,
@@ -129,52 +150,118 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 	);
 	const list = db.prepare("SELECT * FROM ideas ORDER BY created_at, id");
 	const get = db.prepare("SELECT * FROM ideas WHERE id = ?");
+	const competitorsOf = db.prepare("SELECT name, url, notes FROM competitors WHERE idea_id = ? ORDER BY position");
+	const linksOf = db.prepare("SELECT label, url FROM links WHERE idea_id = ? ORDER BY position");
+	const allCompetitors = db.prepare("SELECT idea_id, name, url, notes FROM competitors ORDER BY idea_id, position");
+	const allLinks = db.prepare("SELECT idea_id, label, url FROM links ORDER BY idea_id, position");
+	const deleteCompetitors = db.prepare("DELETE FROM competitors WHERE idea_id = ?");
+	const deleteLinks = db.prepare("DELETE FROM links WHERE idea_id = ?");
+	const insertCompetitor = db.prepare(
+		"INSERT INTO competitors (idea_id, position, name, url, notes) VALUES (?, ?, ?, ?, ?)",
+	);
+	const insertLink = db.prepare("INSERT INTO links (idea_id, position, label, url) VALUES (?, ?, ?, ?)");
+
+	const listsOf = (id: string): Lists => ({
+		competitors: competitorsOf.all(id) as Competitor[],
+		links: linksOf.all(id) as Link[],
+	});
+
+	function writeLists(id: string, { competitors, links }: Pick<IdeaUpdate, "competitors" | "links">) {
+		if (competitors) {
+			deleteCompetitors.run(id);
+			competitors.forEach((c, i) => {
+				insertCompetitor.run(id, i, c.name, c.url ?? null, c.notes ?? null);
+			});
+		}
+		if (links) {
+			deleteLinks.run(id);
+			links.forEach((l, i) => {
+				insertLink.run(id, i, l.label, l.url);
+			});
+		}
+	}
+
+	/** Runs `fn` in one transaction, so an Idea and its lists are never half-written. */
+	function transaction<T>(fn: () => T): T {
+		db.exec("BEGIN IMMEDIATE");
+		try {
+			const result = fn();
+			db.exec("COMMIT");
+			return result;
+		} catch (err) {
+			db.exec("ROLLBACK");
+			throw err;
+		}
+	}
 
 	return {
 		async listIdeas() {
-			const items = (list.all() as IdeaRow[]).map(toIdea);
+			const byIdea = new Map<string, Lists>();
+			const listsFor = (id: string) => {
+				const found = byIdea.get(id);
+				if (found) return found;
+				const made: Lists = { competitors: [], links: [] };
+				byIdea.set(id, made);
+				return made;
+			};
+			for (const { idea_id, ...c } of allCompetitors.all() as (Competitor & { idea_id: string })[]) {
+				listsFor(idea_id).competitors.push(c);
+			}
+			for (const { idea_id, ...l } of allLinks.all() as (Link & { idea_id: string })[]) {
+				listsFor(idea_id).links.push(l);
+			}
+			const items = (list.all() as IdeaRow[]).map((r) => toIdea(r, listsFor(r.id)));
 			return { items, total: items.length };
 		},
 		async createIdea(input: IdeaCreate) {
 			const now = new Date().toISOString();
-			const row = insert.get(
-				uuidv7(),
-				input.title,
-				input.shortDescription,
-				input.kind,
-				input.source ?? "manual",
-				now,
-				now,
-				...LONG_FIELDS.map((f) => input[f] ?? null),
-			) as IdeaRow;
-			return toIdea(row);
+			const id = uuidv7();
+			return transaction(() => {
+				const row = insert.get(
+					id,
+					input.title,
+					input.shortDescription,
+					input.kind,
+					input.source ?? "manual",
+					now,
+					now,
+					...LONG_FIELDS.map((f) => input[f] ?? null),
+				) as IdeaRow;
+				writeLists(id, input);
+				return toIdea(row, listsOf(id));
+			});
 		},
 		async getIdea(id) {
 			const row = get.get(id) as IdeaRow | undefined;
-			return row ? toIdea(row) : null;
+			return row ? toIdea(row, listsOf(id)) : null;
 		},
-		async updateIdea(id, { version, ...changes }): Promise<UpdateResult> {
+		async updateIdea(id, { version, competitors, links, ...changes }): Promise<UpdateResult> {
 			const fields = (Object.keys(changes) as (keyof typeof COLUMNS)[]).filter(
 				(f) => changes[f] !== undefined && f in COLUMNS,
 			);
-			const current = get.get(id) as IdeaRow | undefined;
-			if (!current) return { outcome: "not_found" };
-			if (current.version !== version) return { outcome: "conflict", currentVersion: current.version };
-			if (fields.length === 0) return { outcome: "updated", idea: toIdea(current) };
+			return transaction((): UpdateResult => {
+				const current = get.get(id) as IdeaRow | undefined;
+				if (!current) return { outcome: "not_found" };
+				if (current.version !== version) return { outcome: "conflict", currentVersion: current.version };
+				if (fields.length === 0 && !competitors && !links) {
+					return { outcome: "updated", idea: toIdea(current, listsOf(id)) };
+				}
 
-			// The version check is repeated in the WHERE clause, so a write that lands in between still loses.
-			const sets = fields.map((f) => `${COLUMNS[f]} = ?`).join(", ");
-			const row = db
-				.prepare(
-					`UPDATE ideas SET ${sets}, version = version + 1, updated_at = ?
-					 WHERE id = ? AND version = ? RETURNING *`,
-				)
-				.get(...fields.map((f) => changes[f] ?? null), new Date().toISOString(), id, version) as IdeaRow | undefined;
-			if (!row) {
-				const now = get.get(id) as IdeaRow | undefined;
-				return now ? { outcome: "conflict", currentVersion: now.version } : { outcome: "not_found" };
-			}
-			return { outcome: "updated", idea: toIdea(row) };
+				// The version check is repeated in the WHERE clause, so a write that lands in between still loses.
+				const sets = fields.map((f) => `${COLUMNS[f]} = ?, `).join("");
+				const row = db
+					.prepare(
+						`UPDATE ideas SET ${sets}version = version + 1, updated_at = ?
+						 WHERE id = ? AND version = ? RETURNING *`,
+					)
+					.get(...fields.map((f) => changes[f] ?? null), new Date().toISOString(), id, version) as IdeaRow | undefined;
+				if (!row) {
+					const now = get.get(id) as IdeaRow | undefined;
+					return now ? { outcome: "conflict", currentVersion: now.version } : { outcome: "not_found" };
+				}
+				writeLists(id, { competitors, links });
+				return { outcome: "updated", idea: toIdea(row, listsOf(id)) };
+			});
 		},
 		close() {
 			db.close();

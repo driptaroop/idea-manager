@@ -1,16 +1,25 @@
-import { type Idea, LONG_FIELDS, type LongField, STATUSES, type Status } from "@idea-manager/shared";
+import { type Idea, STATUSES, type Status } from "@idea-manager/shared";
 import { ArrowLeft, Check } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "./api.ts";
 import { IdeaForm } from "./IdeaForm.tsx";
 import styles from "./IdeaPage.module.css";
-import { formatDate, KIND_LABELS, LONG_FIELD_TEXT, STATUS_LABELS } from "./labels.ts";
+import {
+	DETAILS,
+	type Detail,
+	formatDate,
+	isList,
+	KIND_LABELS,
+	LIST_TEXT,
+	LONG_FIELD_TEXT,
+	STATUS_LABELS,
+} from "./labels.ts";
 import { Markdown } from "./Markdown.tsx";
 import { linkClick } from "./router.ts";
 import { StatusStamp } from "./StatusStamp.tsx";
 
-type Editing = { field?: "title" | LongField } | null;
+type Editing = { field?: Detail } | null;
 
 export function IdeaPage({ id }: { id: string }) {
 	const [idea, setIdea] = useState<Idea | null>(null);
@@ -171,20 +180,24 @@ export function IdeaPage({ id }: { id: string }) {
 				)}
 
 				<dl className={styles.details}>
-					{LONG_FIELDS.map((f) => {
-						const value = idea[f];
-						const { label, prompt } = LONG_FIELD_TEXT[f];
+					{DETAILS.map((f) => {
+						const { label, prompt } = isList(f) ? LIST_TEXT[f] : LONG_FIELD_TEXT[f];
+						const empty = isList(f) ? idea[f].length === 0 : idea[f] === null;
 						return (
 							<div key={f} className={styles.detail}>
 								<dt className={styles.label}>{label}</dt>
 								<dd className={styles.value}>
-									{value === null ? (
+									{empty ? (
 										<button type="button" className={styles.prompt} onClick={() => setEditing({ field: f })}>
 											<span className="visually-hidden">Add {label}: </span>
 											{prompt}
 										</button>
+									) : f === "competitors" ? (
+										<Competitors idea={idea} />
+									) : f === "links" ? (
+										<Links idea={idea} />
 									) : (
-										<Markdown>{value}</Markdown>
+										<Markdown>{idea[f] ?? ""}</Markdown>
 									)}
 								</dd>
 							</div>
@@ -195,3 +208,52 @@ export function IdeaPage({ id }: { id: string }) {
 		</>
 	);
 }
+
+const external = { target: "_blank", rel: "noopener noreferrer" } as const;
+
+function Competitors({ idea }: { idea: Idea }) {
+	return (
+		<ol className={styles.competitors}>
+			{idea.competitors.map((c, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: entries have no id; position is their identity here
+				<li key={i} className={styles.competitor}>
+					<h3 className={styles.competitorName}>
+						{c.url ? (
+							<a href={c.url} {...external}>
+								{c.name}
+							</a>
+						) : (
+							c.name
+						)}
+					</h3>
+					{c.notes && <Markdown>{c.notes}</Markdown>}
+				</li>
+			))}
+		</ol>
+	);
+}
+
+function Links({ idea }: { idea: Idea }) {
+	return (
+		<ul className={styles.links}>
+			{idea.links.map((l, i) => (
+				// biome-ignore lint/suspicious/noArrayIndexKey: entries have no id; position is their identity here
+				<li key={i}>
+					<a href={l.url} {...external}>
+						{l.label}
+					</a>{" "}
+					<span className={styles.host}>{hostOf(l.url)}</span>
+				</li>
+			))}
+		</ul>
+	);
+}
+
+/** Shows where a link goes, since the label alone could say anything. */
+const hostOf = (url: string) => {
+	try {
+		return new URL(url).host;
+	} catch {
+		return "";
+	}
+};

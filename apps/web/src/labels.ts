@@ -27,6 +27,33 @@ export const LONG_FIELD_TEXT: Record<LongField, { label: string; prompt: string 
 	usp: { label: "USP", prompt: "What does it offer that competitors don't?" },
 };
 
+/** Competitors and Links: lists of small records rather than one block of text. */
+export const LIST_TEXT = {
+	competitors: {
+		label: "Competitors",
+		prompt: "Who else is doing this, and how is this different?",
+		item: "Competitor",
+		add: "Add competitor",
+	},
+	links: { label: "Links", prompt: "Repo, site or research notes", item: "Link", add: "Add link" },
+} as const;
+export type ListName = keyof typeof LIST_TEXT;
+
+export type Detail = LongField | ListName;
+/** Every detail, in the order the Idea page and the form show them. */
+export const DETAILS: Detail[] = [
+	"pitch",
+	"targetAudience",
+	"gap",
+	"risks",
+	"competitors",
+	"whyBuild",
+	"whyNotBuild",
+	"usp",
+	"links",
+];
+export const isList = (d: string): d is ListName => d === "competitors" || d === "links";
+
 const dateFormat = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
 /** e.g. "12 Dec 2026" */

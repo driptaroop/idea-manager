@@ -14,6 +14,12 @@ export const LIMITS = {
 	shortDescription: 280,
 	source: 100,
 	longField: 20_000,
+	competitors: 50,
+	competitorName: 120,
+	competitorNotes: 2_000,
+	links: 20,
+	linkLabel: 120,
+	url: 2_000,
 } as const;
 
 /** The optional markdown details, in the order the Idea page shows them. */
@@ -41,6 +47,46 @@ const longText = z
 
 const longFields = Object.fromEntries(LONG_FIELDS.map((f) => [f, longText])) as Record<LongField, typeof longText>;
 
+/** A web address. Only http(s), so a stored link can never run script when clicked. */
+const httpUrl = z
+	.string({ error: required("a link") })
+	.trim()
+	.min(1, "Required")
+	.max(LIMITS.url, `Must be at most ${LIMITS.url} characters`)
+	.pipe(z.url({ protocol: /^https?$/i, error: "Must be an http or https link" }))
+	.meta({ format: "uri", description: "An http or https link" });
+
+const blankToNull = <T extends z.ZodType>(s: T) =>
+	z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), s.nullable().optional());
+
+export const CompetitorInput = z.strictObject({
+	name: text(LIMITS.competitorName),
+	url: blankToNull(httpUrl),
+	notes: blankToNull(
+		z
+			.string({ error: required("text") })
+			.trim()
+			.max(LIMITS.competitorNotes, `Must be at most ${LIMITS.competitorNotes} characters`),
+	),
+});
+
+export const LinkInput = z.strictObject({
+	label: text(LIMITS.linkLabel),
+	url: httpUrl,
+});
+
+/** Lists are sent whole: the order given is the order kept, and sending one replaces the old list. */
+const lists = {
+	competitors: z
+		.array(CompetitorInput, { error: required("a list") })
+		.max(LIMITS.competitors, `Must have at most ${LIMITS.competitors} entries`)
+		.optional(),
+	links: z
+		.array(LinkInput, { error: required("a list") })
+		.max(LIMITS.links, `Must have at most ${LIMITS.links} entries`)
+		.optional(),
+};
+
 /** Body of POST /ideas. Strict, so a misspelt field is reported instead of silently dropped. */
 export const IdeaCreate = z.strictObject({
 	title: text(LIMITS.title),
@@ -48,6 +94,7 @@ export const IdeaCreate = z.strictObject({
 	kind: Kind,
 	source: text(LIMITS.source).optional(),
 	...longFields,
+	...lists,
 });
 
 /** Body of PATCH /ideas/:id: any editable fields, plus the version the client last saw. */
@@ -58,7 +105,11 @@ export const IdeaUpdate = z.strictObject({
 	kind: Kind.optional(),
 	status: Status.optional(),
 	...longFields,
+	...lists,
 });
+
+export const Competitor = z.object({ name: z.string(), url: z.string().nullable(), notes: z.string().nullable() });
+export const Link = z.object({ label: z.string(), url: z.string() });
 
 export const Idea = z.object({
 	id: z.uuid(),
@@ -71,6 +122,8 @@ export const Idea = z.object({
 		LongField,
 		z.ZodNullable<z.ZodString>
 	>),
+	competitors: z.array(Competitor),
+	links: z.array(Link),
 	archived: z.boolean(),
 	version: z.int().min(1),
 	createdAt: z.iso.datetime(),
@@ -99,6 +152,8 @@ export type IdeaCreateInput = z.input<typeof IdeaCreate>;
 export type IdeaUpdate = z.infer<typeof IdeaUpdate>;
 export type IdeaUpdateInput = z.input<typeof IdeaUpdate>;
 export type Idea = z.infer<typeof Idea>;
+export type Competitor = z.infer<typeof Competitor>;
+export type Link = z.infer<typeof Link>;
 export type IdeaList = z.infer<typeof IdeaList>;
 export type ProblemDetails = z.infer<typeof ProblemDetails>;
 export type FieldError = NonNullable<ProblemDetails["errors"]>[number];
