@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { Tags } from "./tags.ts";
 
 export const KINDS = ["startup", "product", "tool", "other"] as const;
 export const STATUSES = ["raw", "exploring", "building", "shipped", "shelved", "rejected"] as const;
@@ -93,6 +94,7 @@ export const IdeaCreate = z.strictObject({
 	shortDescription: text(LIMITS.shortDescription),
 	kind: Kind,
 	source: text(LIMITS.source).optional(),
+	tags: Tags.optional(),
 	...longFields,
 	...lists,
 });
@@ -104,6 +106,7 @@ export const IdeaUpdate = z.strictObject({
 	shortDescription: text(LIMITS.shortDescription).optional(),
 	kind: Kind.optional(),
 	status: Status.optional(),
+	tags: Tags.optional(),
 	...longFields,
 	...lists,
 });
@@ -118,6 +121,7 @@ export const Idea = z.object({
 	kind: Kind,
 	status: Status,
 	source: z.string(),
+	tags: z.array(z.string()),
 	...(Object.fromEntries(LONG_FIELDS.map((f) => [f, z.string().nullable()])) as Record<
 		LongField,
 		z.ZodNullable<z.ZodString>

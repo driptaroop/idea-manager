@@ -18,6 +18,7 @@ import {
 import { Markdown } from "./Markdown.tsx";
 import { linkClick } from "./router.ts";
 import { StatusStamp } from "./StatusStamp.tsx";
+import { Tags } from "./Tags.tsx";
 
 type Editing = { field?: Detail } | null;
 
@@ -150,6 +151,7 @@ export function IdeaPage({ id }: { id: string }) {
 							{idea.title}
 						</h1>
 						<p className={styles.short}>{idea.shortDescription}</p>
+						<Tags tags={idea.tags} />
 						<dl className={styles.facts}>
 							<div>
 								<dt>Source</dt>

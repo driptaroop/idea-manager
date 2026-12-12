@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Idea, IdeaCreate, IdeaList, IdeaUpdate, ProblemDetails } from "./idea.ts";
+import { TagList } from "./tags.ts";
 
 const schema = (s: z.ZodType, io: "input" | "output" = "output") => {
 	const { $schema: _, ...rest } = z.toJSONSchema(s, { io, unrepresentable: "any" });
@@ -74,6 +75,14 @@ export function buildOpenApi(version: string) {
 					},
 				},
 			},
+			"/tags": {
+				get: {
+					operationId: "listTags",
+					summary: "Every Tag in use, with how many Ideas have it",
+					description: "Sorted by count, most used first, then by name. Useful for suggestions and filters.",
+					responses: { "200": json("TagList", "The Tags") },
+				},
+			},
 			"/health": {
 				get: {
 					operationId: "health",
@@ -95,6 +104,7 @@ export function buildOpenApi(version: string) {
 				IdeaCreate: schema(IdeaCreate, "input"),
 				IdeaUpdate: schema(IdeaUpdate, "input"),
 				IdeaList: schema(IdeaList),
+				TagList: schema(TagList),
 				ProblemDetails: schema(ProblemDetails),
 			},
 		},

@@ -3,6 +3,7 @@ import styles from "./IdeaIndex.module.css";
 import { formatDate, KIND_LABELS } from "./labels.ts";
 import { ideaPath, linkClick } from "./router.ts";
 import { StatusStamp } from "./StatusStamp.tsx";
+import { Tags } from "./Tags.tsx";
 
 /** The Dashboard's ruled card index: one Idea per row, Kind in the margin column. */
 export function IdeaIndex({ ideas }: { ideas: Idea[] }) {
@@ -21,6 +22,7 @@ export function IdeaIndex({ ideas }: { ideas: Idea[] }) {
 							</a>
 						</h2>
 						<p className={styles.description}>{idea.shortDescription}</p>
+						<Tags tags={idea.tags} />
 					</div>
 					<div className={styles.meta}>
 						<StatusStamp status={idea.status} />

@@ -39,6 +39,7 @@ export function createApp({ storage, log, webDir }: AppDeps) {
 	api.get("/openapi.json", (c) => c.json(openapi));
 
 	api.get("/ideas", async (c) => c.json(await storage.listIdeas()));
+	api.get("/tags", async (c) => c.json({ items: await storage.listTags() }));
 
 	api.post("/ideas", async (c) => {
 		const body = await readJson(c);

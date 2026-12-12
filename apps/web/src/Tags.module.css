@@ -1,0 +1,19 @@
+.tags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+	margin: var(--space-1) 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tag {
+	position: relative;
+	padding: 0 0.45em;
+	border: 1px solid var(--muted);
+	border-radius: 3px;
+	color: var(--ink);
+	font-size: var(--text-sm);
+	line-height: 1.5;
+	white-space: nowrap;
+}

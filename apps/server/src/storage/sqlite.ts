@@ -11,6 +11,7 @@ import {
 	LONG_FIELDS,
 	type LongField,
 	type Status,
+	type TagCount,
 } from "@idea-manager/shared";
 import { v7 as uuidv7 } from "uuid";
 import type { Logger } from "../log.ts";
@@ -54,6 +55,12 @@ export const MIGRATIONS: readonly string[] = [
 		url TEXT NOT NULL,
 		PRIMARY KEY (idea_id, position)
 	) STRICT;`,
+	`CREATE TABLE idea_tags (
+		idea_id TEXT NOT NULL REFERENCES ideas (id) ON DELETE CASCADE,
+		tag TEXT NOT NULL,
+		PRIMARY KEY (idea_id, tag)
+	) STRICT;
+	CREATE INDEX idea_tags_by_tag ON idea_tags (tag);`,
 ];
 
 /** Idea field → column, for every field an update may change. Also the allowlist for building SET clauses. */
@@ -69,7 +76,7 @@ const COLUMNS = {
 	whyBuild: "why_build",
 	whyNotBuild: "why_not_build",
 	usp: "usp",
-} as const satisfies Record<Exclude<keyof IdeaUpdate, "version" | "competitors" | "links">, string>;
+} as const satisfies Record<Exclude<keyof IdeaUpdate, "version" | "competitors" | "links" | "tags">, string>;
 
 type IdeaRow = {
 	id: string;
@@ -84,7 +91,7 @@ type IdeaRow = {
 	updated_at: string;
 } & Record<(typeof COLUMNS)[LongField], string | null>;
 
-type Lists = { competitors: Competitor[]; links: Link[] };
+type Lists = { tags: string[]; competitors: Competitor[]; links: Link[] };
 
 const toIdea = (r: IdeaRow, lists: Lists): Idea => ({
 	id: r.id,
@@ -94,6 +101,7 @@ const toIdea = (r: IdeaRow, lists: Lists): Idea => ({
 	status: r.status as Status,
 	source: r.source,
 	...(Object.fromEntries(LONG_FIELDS.map((f) => [f, r[COLUMNS[f]]])) as Record<LongField, string | null>),
+	tags: lists.tags,
 	competitors: lists.competitors,
 	links: lists.links,
 	archived: r.archived === 1,
@@ -154,6 +162,13 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 	const linksOf = db.prepare("SELECT label, url FROM links WHERE idea_id = ? ORDER BY position");
 	const allCompetitors = db.prepare("SELECT idea_id, name, url, notes FROM competitors ORDER BY idea_id, position");
 	const allLinks = db.prepare("SELECT idea_id, label, url FROM links ORDER BY idea_id, position");
+	const tagsOf = db.prepare("SELECT tag FROM idea_tags WHERE idea_id = ? ORDER BY tag");
+	const allTags = db.prepare("SELECT idea_id, tag FROM idea_tags ORDER BY idea_id, tag");
+	const deleteTags = db.prepare("DELETE FROM idea_tags WHERE idea_id = ?");
+	const insertTag = db.prepare("INSERT INTO idea_tags (idea_id, tag) VALUES (?, ?)");
+	const tagCounts = db.prepare(
+		"SELECT tag AS name, COUNT(*) AS count FROM idea_tags GROUP BY tag ORDER BY count DESC, tag",
+	);
 	const deleteCompetitors = db.prepare("DELETE FROM competitors WHERE idea_id = ?");
 	const deleteLinks = db.prepare("DELETE FROM links WHERE idea_id = ?");
 	const insertCompetitor = db.prepare(
@@ -162,11 +177,16 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 	const insertLink = db.prepare("INSERT INTO links (idea_id, position, label, url) VALUES (?, ?, ?, ?)");
 
 	const listsOf = (id: string): Lists => ({
+		tags: (tagsOf.all(id) as { tag: string }[]).map((r) => r.tag),
 		competitors: competitorsOf.all(id) as Competitor[],
 		links: linksOf.all(id) as Link[],
 	});
 
-	function writeLists(id: string, { competitors, links }: Pick<IdeaUpdate, "competitors" | "links">) {
+	function writeLists(id: string, { tags, competitors, links }: Pick<IdeaUpdate, "tags" | "competitors" | "links">) {
+		if (tags) {
+			deleteTags.run(id);
+			for (const tag of tags) insertTag.run(id, tag);
+		}
 		if (competitors) {
 			deleteCompetitors.run(id);
 			competitors.forEach((c, i) => {
@@ -200,12 +220,15 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 			const listsFor = (id: string) => {
 				const found = byIdea.get(id);
 				if (found) return found;
-				const made: Lists = { competitors: [], links: [] };
+				const made: Lists = { tags: [], competitors: [], links: [] };
 				byIdea.set(id, made);
 				return made;
 			};
 			for (const { idea_id, ...c } of allCompetitors.all() as (Competitor & { idea_id: string })[]) {
 				listsFor(idea_id).competitors.push(c);
+			}
+			for (const { idea_id, tag } of allTags.all() as { idea_id: string; tag: string }[]) {
+				listsFor(idea_id).tags.push(tag);
 			}
 			for (const { idea_id, ...l } of allLinks.all() as (Link & { idea_id: string })[]) {
 				listsFor(idea_id).links.push(l);
@@ -235,7 +258,10 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 			const row = get.get(id) as IdeaRow | undefined;
 			return row ? toIdea(row, listsOf(id)) : null;
 		},
-		async updateIdea(id, { version, competitors, links, ...changes }): Promise<UpdateResult> {
+		async listTags() {
+			return tagCounts.all() as TagCount[];
+		},
+		async updateIdea(id, { version, tags, competitors, links, ...changes }): Promise<UpdateResult> {
 			const fields = (Object.keys(changes) as (keyof typeof COLUMNS)[]).filter(
 				(f) => changes[f] !== undefined && f in COLUMNS,
 			);
@@ -243,7 +269,7 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 				const current = get.get(id) as IdeaRow | undefined;
 				if (!current) return { outcome: "not_found" };
 				if (current.version !== version) return { outcome: "conflict", currentVersion: current.version };
-				if (fields.length === 0 && !competitors && !links) {
+				if (fields.length === 0 && !tags && !competitors && !links) {
 					return { outcome: "updated", idea: toIdea(current, listsOf(id)) };
 				}
 
@@ -259,7 +285,7 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 					const now = get.get(id) as IdeaRow | undefined;
 					return now ? { outcome: "conflict", currentVersion: now.version } : { outcome: "not_found" };
 				}
-				writeLists(id, { competitors, links });
+				writeLists(id, { tags, competitors, links });
 				return { outcome: "updated", idea: toIdea(row, listsOf(id)) };
 			});
 		},

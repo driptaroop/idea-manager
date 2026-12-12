@@ -17,6 +17,7 @@ import { type Draft, ListField, newDraft, type SubField } from "./ListField.tsx"
 import { DETAILS, isList, KIND_LABELS, LIST_TEXT, type ListName, LONG_FIELD_TEXT } from "./labels.ts";
 import { Markdown } from "./Markdown.tsx";
 import { useUnsavedChangesGuard } from "./router.ts";
+import { TagField } from "./TagField.tsx";
 
 type TextField = "title" | "shortDescription" | "kind" | LongField;
 type FieldName = TextField | ListName;
@@ -87,6 +88,8 @@ export function IdeaForm(props: Props) {
 	const focusField = props.mode === "edit" ? props.focusField : undefined;
 	const initial = useRef(valuesOf(idea)).current;
 	const initialLists = useRef(listsOf(idea)).current;
+	const initialTags = useRef(idea?.tags ?? []).current;
+	const [tags, setTags] = useState(initialTags);
 	const [values, setValues] = useState(initial);
 	// Opening an empty list from its prompt starts it with one blank entry to type into.
 	const [lists, setLists] = useState<Lists>(() =>
@@ -103,7 +106,9 @@ export function IdeaForm(props: Props) {
 
 	const changed = EDITABLE.filter((f) => values[f] !== initial[f]);
 	const changedLists = LIST_NAMES.filter((l) => !sameList(l, lists[l], initialLists[l]));
-	useUnsavedChangesGuard(changed.length + changedLists.length > 0 && !saving);
+	const tagsChanged = tags.join("\n") !== initialTags.join("\n");
+	const changeCount = changed.length + changedLists.length + (tagsChanged ? 1 : 0);
+	useUnsavedChangesGuard(changeCount > 0 && !saving);
 
 	const startField = !focusField
 		? "title"
@@ -118,6 +123,8 @@ export function IdeaForm(props: Props) {
 
 	const set = (field: TextField) => (value: string) => setValues((v) => ({ ...v, [field]: value }));
 	const errorFor = (field: string) => errors.find((e) => e.field === field)?.message;
+	// One message for the Tag field, whether it's about the list or one Tag in it.
+	const tagError = errors.find((e) => e.field === "tags" || e.field.startsWith("tags."))?.message;
 
 	/** Body fields for the lists, plus how to point their errors back at the entries on screen. */
 	function listPayload(names: ListName[]) {
@@ -158,16 +165,22 @@ export function IdeaForm(props: Props) {
 			const sent = listPayload(LIST_NAMES.filter((l) => cleanList(l, lists[l]).data.length > 0));
 			locate = sent.locate;
 			// Same schema as the server, so most mistakes are caught before the round trip.
-			const parsed = IdeaCreate.safeParse({ ...values, kind: values.kind || undefined, ...sent.body });
+			const parsed = IdeaCreate.safeParse({
+				...values,
+				kind: values.kind || undefined,
+				...(tags.length > 0 && { tags }),
+				...sent.body,
+			});
 			if (!parsed.success) return showErrors(form, locate(toFieldErrors(parsed.error)));
 			request = () => api.createIdea(parsed.data);
 		} else {
-			if (changed.length + changedLists.length === 0) return props.onCancel();
+			if (changeCount === 0) return props.onCancel();
 			const sent = listPayload(changedLists);
 			locate = sent.locate;
 			const parsed = parseIdeaUpdate({
 				version: props.idea.version,
 				...Object.fromEntries(changed.map((f) => [f, values[f]])),
+				...(tagsChanged && { tags }),
 				...sent.body,
 			});
 			if (!parsed.success) return showErrors(form, locate(parsed.errors));
@@ -191,6 +204,7 @@ export function IdeaForm(props: Props) {
 	async function copyChanges() {
 		const text = [
 			...changed.map((f) => `## ${fieldLabel(f)}\n\n${values[f]}`),
+			...(tagsChanged ? [`## Tags\n\n${tags.join(", ")}`] : []),
 			...changedLists.map(
 				(l) =>
 					`## ${LIST_TEXT[l].label}\n\n${cleanList(l, lists[l])
@@ -254,6 +268,7 @@ export function IdeaForm(props: Props) {
 					</select>
 				)}
 			</Field>
+			<TagField tags={tags} onChange={setTags} error={tagError} />
 
 			{props.mode === "create" && (
 				<div className={styles.disclosure}>
