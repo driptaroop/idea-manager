@@ -25,7 +25,7 @@ test("archive → restore → archive → delete, from the Idea page", async ({ 
 	await page.goto(`/ideas/${ids.B}`);
 	await expect(page.getByRole("button", { name: "Delete permanently" })).toHaveCount(0);
 	await page.getByRole("button", { name: "Archive" }).click();
-	await expect(page.getByRole("status")).toHaveText(`Archived “${tag} B”.`);
+	await expect(page.getByRole("main").getByRole("status")).toHaveText(`Archived “${tag} B”.`);
 	await expect(page.getByText("Archived.", { exact: false }).first()).toBeVisible();
 	await expect(page.getByRole("button", { name: "Archive" })).toHaveCount(0);
 
@@ -45,14 +45,14 @@ test("archive → restore → archive → delete, from the Idea page", async ({ 
 	// Restore puts it back in its old place.
 	await row.getByRole("link").click();
 	await page.getByRole("button", { name: "Restore" }).click();
-	await expect(page.getByRole("status")).toHaveText(`Restored “${tag} B”.`);
+	await expect(page.getByRole("main").getByRole("status")).toHaveText(`Restored “${tag} B”.`);
 	await page.goto(`/?tag=${tag}`);
 	await expect.poll(() => titles(page, tag)).toBe("ABC");
 
 	// Archive again, then delete permanently, cancelling once first.
 	await page.goto(`/ideas/${ids.B}`);
 	await page.getByRole("button", { name: "Archive" }).click();
-	await expect(page.getByRole("status")).toHaveText(`Archived “${tag} B”.`);
+	await expect(page.getByRole("main").getByRole("status")).toHaveText(`Archived “${tag} B”.`);
 	await page.getByRole("button", { name: "Delete permanently" }).click();
 	const dialog = page.getByRole("alertdialog", { name: `Delete “${tag} B” permanently?` });
 	await expect(dialog).toBeVisible();

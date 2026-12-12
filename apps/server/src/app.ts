@@ -1,5 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { serveStatic } from "@hono/node-server/serve-static";
 import {
@@ -160,6 +162,28 @@ export function createApp({ storage, log, webDir, apiToken, corsOrigins = [] }: 
 		}
 	});
 
+	api.get("/backup", async () => {
+		const dir = await mkdtemp(join(tmpdir(), "idea-manager-backup-"));
+		try {
+			const file = join(dir, "snapshot.sqlite");
+			await storage.writeSnapshot(file);
+			// Read whole, so the temporary file is gone before the response is sent, however the download ends.
+			// shortcut: holds the snapshot in memory, fine for an idea list's few MB; stream it if databases grow large.
+			const bytes = await readFile(file);
+			const name = `idea-manager-${backupStamp(new Date())}.sqlite`;
+			log.info("backup downloaded", { file: name, bytes: bytes.length });
+			return new Response(bytes, {
+				headers: {
+					"content-type": "application/vnd.sqlite3",
+					"content-disposition": `attachment; filename="${name}"`,
+					"cache-control": "no-store",
+				},
+			});
+		} finally {
+			await rm(dir, { recursive: true, force: true });
+		}
+	});
+
 	api.notFound(() => problem(404, "Not found"));
 	app.route("/api/v1", api);
 	app.all("/api/*", () => problem(404, "Not found"));
@@ -189,3 +213,10 @@ async function readJson(c: Context): Promise<unknown> {
 
 /** Fixed-length digests, so comparing tokens takes the same time whatever their length or content. */
 const digest = (token: string) => createHash("sha256").update(token).digest();
+
+/** UTC, in ISO 8601 basic format so it's safe in a file name and sorts by time: 20261212T201530Z. */
+export const backupStamp = (d: Date) =>
+	d
+		.toISOString()
+		.replace(/[-:]/g, "")
+		.replace(/\.\d{3}/, "");

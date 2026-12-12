@@ -439,6 +439,9 @@ export async function openSqliteStorage(dataDir: string, log: Logger): Promise<S
 				return "deleted";
 			});
 		},
+		async writeSnapshot(path) {
+			await snapshot(db, path);
+		},
 		close() {
 			db.close();
 		},

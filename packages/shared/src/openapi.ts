@@ -207,6 +207,22 @@ export function buildOpenApi(version: string) {
 					responses: { "200": json("SourceList", "The Sources") },
 				},
 			},
+			"/backup": {
+				get: {
+					operationId: "downloadBackup",
+					summary: "Download a snapshot of all data",
+					description:
+						"A consistent SQLite snapshot of every Idea, Archived ones included, taken while the server keeps " +
+						"running, as `idea-manager-<UTC timestamp>.sqlite`. To restore: stop the server, put the file in " +
+						"the data directory as `idea-manager.sqlite`, and start it again.",
+					responses: {
+						"200": {
+							description: "The snapshot, as an attachment",
+							content: { "application/vnd.sqlite3": { schema: { type: "string", format: "binary" } } },
+						},
+					},
+				},
+			},
 			"/health": {
 				get: {
 					operationId: "health",

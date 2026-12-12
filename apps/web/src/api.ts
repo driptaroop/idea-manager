@@ -24,7 +24,8 @@ export class ApiError extends Error {
 	}
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+/** A successful response, or an ApiError. Asks for the API token and retries when the server wants one. */
+async function send(path: string, init?: RequestInit): Promise<Response> {
 	let res: Response;
 	const token = getToken();
 	try {
@@ -41,7 +42,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 	}
 	// The server has an API token: ask for it, then try again with it.
 	if (res.status === 401) {
-		if (await askForToken(token !== null)) return request<T>(path, init);
+		if (await askForToken(token !== null)) return send(path, init);
 		throw new ApiError({
 			type: "about:blank",
 			title: "This server needs an API token",
@@ -55,6 +56,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 			problem ?? { type: "about:blank", title: res.statusText || "Request failed", status: res.status },
 		);
 	}
+	return res;
+}
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+	const res = await send(path, init);
 	return (res.status === 204 ? undefined : await res.json()) as T;
 }
 
@@ -75,5 +81,11 @@ export const api = {
 	archiveIdea: (id: string) => request<Idea>(`/ideas/${encodeURIComponent(id)}/archive`, { method: "POST" }),
 	restoreIdea: (id: string) => request<Idea>(`/ideas/${encodeURIComponent(id)}/restore`, { method: "POST" }),
 	/** Only an Archived Idea can be deleted; the server answers 409 otherwise. */
+	/** A snapshot of all data, with the file name the server gave it. */
+	downloadBackup: async () => {
+		const res = await send("/backup");
+		const name = /filename="([^"]+)"/.exec(res.headers.get("content-disposition") ?? "")?.[1];
+		return { blob: await res.blob(), name: name ?? "idea-manager.sqlite" };
+	},
 	deleteIdea: (id: string) => request<void>(`/ideas/${encodeURIComponent(id)}`, { method: "DELETE" }),
 };

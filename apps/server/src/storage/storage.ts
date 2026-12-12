@@ -40,5 +40,7 @@ export interface Storage {
 	setArchived(id: string, archived: boolean): Promise<Idea | null>;
 	/** Deletes an Archived Idea with its lists. Refuses one that isn't Archived. */
 	deleteIdea(id: string): Promise<DeleteResult>;
+	/** Writes a consistent copy of all data to `path`, safe while writes go on (never a copy of the live file). */
+	writeSnapshot(path: string): Promise<void>;
 	close(): void;
 }

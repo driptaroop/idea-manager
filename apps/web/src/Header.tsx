@@ -1,6 +1,7 @@
-import { Check, Menu } from "lucide-react";
+import { Check, Download, Menu } from "lucide-react";
 import { DropdownMenu } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "./api.ts";
 import styles from "./Header.module.css";
 import menu from "./Menu.module.css";
 import { linkClick } from "./router.ts";
@@ -15,6 +16,31 @@ type Props = { onAddIdea?: () => void };
 export function Header({ onAddIdea }: Props) {
 	const [theme, setThemeState] = useState<Theme>(getTheme);
 	const [hasToken, setHasToken] = useState(false);
+	const [exportNote, setExportNote] = useState<{ text: string; failed?: boolean } | null>(null);
+
+	// A finished export's note goes after a while; a failure stays until the next try.
+	useEffect(() => {
+		if (!exportNote || exportNote.failed || exportNote.text.startsWith("Preparing")) return;
+		const timer = setTimeout(() => setExportNote(null), 8000);
+		return () => clearTimeout(timer);
+	}, [exportNote]);
+
+	async function exportData() {
+		setExportNote({ text: "Preparing export…" });
+		try {
+			const { blob, name } = await api.downloadBackup();
+			const url = URL.createObjectURL(blob);
+			const link = Object.assign(document.createElement("a"), { href: url, download: name });
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(url), 60_000);
+			setExportNote({ text: `Exported ${name}.` });
+		} catch (err) {
+			setExportNote({
+				text: `Couldn't export: ${err instanceof Error ? err.message : "the server refused"}`,
+				failed: true,
+			});
+		}
+	}
 
 	return (
 		<header className={styles.header}>
@@ -53,6 +79,14 @@ export function Header({ onAddIdea }: Props) {
 									</DropdownMenu.RadioItem>
 								))}
 							</DropdownMenu.RadioGroup>
+							<DropdownMenu.Separator className={menu.separator} />
+							<DropdownMenu.Item className={menu.item} onSelect={() => void exportData()}>
+								<span className={menu.indicator}>
+									<Download aria-hidden size={16} />
+								</span>
+								Export data
+								<span className={menu.aside}>.sqlite</span>
+							</DropdownMenu.Item>
 							{hasToken && (
 								<>
 									<DropdownMenu.Separator className={menu.separator} />
@@ -73,6 +107,9 @@ export function Header({ onAddIdea }: Props) {
 					</DropdownMenu.Portal>
 				</DropdownMenu.Root>
 			</div>
+			<p role="status" className={styles.note} data-failed={exportNote?.failed || undefined}>
+				{exportNote?.text}
+			</p>
 		</header>
 	);
 }

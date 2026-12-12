@@ -34,7 +34,7 @@ test("asks for the token once, remembers it, refuses a wrong one, and can forget
 	await expect(page.getByRole("link", { name: title })).toBeVisible();
 	await page.getByRole("link", { name: title }).click();
 	await page.getByRole("button", { name: "Archive" }).click();
-	await expect(page.getByRole("status")).toHaveText(`Archived “${title}”.`);
+	await expect(page.getByRole("main").getByRole("status")).toHaveText(`Archived “${title}”.`);
 	await expect(prompt).toHaveCount(0);
 
 	// Forgotten from the header menu: the server asks again.
