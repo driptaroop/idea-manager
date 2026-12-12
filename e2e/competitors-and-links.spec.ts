@@ -28,6 +28,8 @@ test("add, reorder by keyboard and remove Competitors", async ({ page }) => {
 	await expect(form.locator('[name="competitors.1.name"]')).toBeFocused();
 	await page.keyboard.type("ripgrep");
 	await form.getByRole("button", { name: "Add competitor" }).click();
+	// Focus moves to the new entry on the next frame; wait for it, or typing lands in the old field.
+	await expect(form.locator('[name="competitors.2.name"]')).toBeFocused();
 	await page.keyboard.type("ag");
 
 	// Keyboard-only reorder: focus stays on the moved entry's button, and the move is announced.
