@@ -28,4 +28,4 @@
 - Validation errors are 422 and malformed JSON is 400, both as Problem Details. Unknown body fields are rejected per field ("Unknown field") rather than silently dropped.
 - Tooling: Biome for lint and format, Vitest for the API tests, TypeScript 7.
 - **Docker verified (2026-12-12, rootless Docker 29):** `docker build` succeeds. The container runs as `node` (uid 1000), answers `/api/v1/health`, serves the web app for client routes, and an Idea survives a container restart on the `/data` volume. The image is 654 MB (node:26-slim + global pnpm + full lockfile resolution); ticket 12 should slim it.
-- **Not verified yet:** the GitHub CI workflow, which needs the first push.
+- **CI verified (2026-12-12):** run 49000345602 on `main` passed both jobs (check: lint, typecheck, tests, build, e2e; docker: image build). The GitHub repo must stay SHA-1, because `actions/checkout` can't fetch SHA-256 repos (actions/checkout#1843).
