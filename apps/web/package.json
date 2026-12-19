@@ -8,13 +8,13 @@
 		"typecheck": "tsc -p ."
 	},
 	"dependencies": {
-		"@dnd-kit/dom": "0.5.3",
-		"@dnd-kit/react": "0.5.3",
+		"@dnd-kit/dom": "0.5.4",
+		"@dnd-kit/react": "0.5.4",
 		"@fontsource-variable/atkinson-hyperlegible-next": "^5.3.1",
 		"@fontsource-variable/literata": "^5.3.1",
 		"@idea-manager/shared": "workspace:*",
-		"downshift": "^9.5.3",
-		"lucide-react": "^1.90.0",
+		"downshift": "^9.6.0",
+		"lucide-react": "^1.92.0",
 		"radix-ui": "^1.8.4",
 		"react": "^19.3.1",
 		"react-dom": "^19.3.1",
@@ -22,9 +22,9 @@
 		"remark-gfm": "^4.0.1"
 	},
 	"devDependencies": {
-		"@types/react": "^19.3.3",
+		"@types/react": "^19.3.4",
 		"@types/react-dom": "^19.3.0",
 		"@vitejs/plugin-react": "^6.3.1",
-		"vite": "^8.4.2"
+		"vite": "^8.4.4"
 	}
 }
